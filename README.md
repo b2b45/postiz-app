@@ -187,6 +187,8 @@ The main difference is the infrastructure you need to own, approval from social 
 - Postiz never asks users to paste API keys into our hosted product.
 - Postiz users always authenticate directly with the social platform (e.g., X, Discord, etc.), ensuring platform compliance and data privacy.
 
+PostiZar Pro, a separate add-on that uses only the public API, is documented in [postizar-pro/README.md](postizar-pro/README.md).
+
 ## License
 
 This repository's source code is available under the [AGPL-3.0 license](LICENSE).
