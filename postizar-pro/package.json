@@ -9,6 +9,6 @@
   },
   "scripts": {
     "start": "node --experimental-sqlite src/index.ts",
-    "test": "node --experimental-sqlite --test test/links.test.ts test/approval.test.ts test/importer.test.ts test/digest.test.ts test/postiz.test.ts test/zernio.test.ts test/insight.test.ts test/http.test.ts"
+    "test": "node --experimental-sqlite --test test/links.test.ts test/approval.test.ts test/importer.test.ts test/digest.test.ts test/postiz.test.ts test/zernio.test.ts test/insight.test.ts test/launch.test.ts test/http.test.ts"
   }
 }

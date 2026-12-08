@@ -40,6 +40,31 @@ export type LinkCode = {
   codeValue: string;
 };
 
+export type LaunchLegStatus = 'queued' | 'sent' | 'failed';
+
+export type LaunchRecord = {
+  id: string;
+  sourceKind: 'item' | 'pack';
+  sourceId: string;
+  title: string;
+  createdAt: string;
+};
+
+export type LaunchLeg = {
+  id: string;
+  launchId: string;
+  platform: string;
+  channelName: string;
+  integrationId: string;
+  route: ItemRoute;
+  caption: string;
+  status: LaunchLegStatus;
+  reason: string;
+  remoteId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type DeskEvent = {
   id: number;
   itemId: string;
@@ -132,6 +157,27 @@ export class DeskDb {
       CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS launches (
+        id TEXT PRIMARY KEY,
+        source_kind TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS launch_legs (
+        id TEXT PRIMARY KEY,
+        launch_id TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        channel_name TEXT NOT NULL,
+        integration_id TEXT NOT NULL,
+        route TEXT NOT NULL,
+        caption TEXT NOT NULL,
+        status TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        remote_id TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
       );
     `);
   }
@@ -338,6 +384,96 @@ export class DeskDb {
         `INSERT INTO events (item_id, action, detail, created_at) VALUES (?, ?, ?, ?)`
       )
       .run(itemId, action, detail, at);
+  }
+
+  insertLaunch(row: LaunchRecord): void {
+    this.db
+      .prepare(
+        `INSERT INTO launches (id, source_kind, source_id, title, created_at) VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(row.id, row.sourceKind, row.sourceId, row.title, row.createdAt);
+  }
+
+  insertLeg(row: LaunchLeg): void {
+    this.db
+      .prepare(
+        `INSERT INTO launch_legs (
+          id, launch_id, platform, channel_name, integration_id, route, caption,
+          status, reason, remote_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        row.id,
+        row.launchId,
+        row.platform,
+        row.channelName,
+        row.integrationId,
+        row.route,
+        row.caption,
+        row.status,
+        row.reason,
+        row.remoteId,
+        row.createdAt,
+        row.updatedAt
+      );
+  }
+
+  updateLeg(row: LaunchLeg): void {
+    this.db
+      .prepare(
+        `UPDATE launch_legs SET status = ?, reason = ?, remote_id = ?, caption = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(row.status, row.reason, row.remoteId, row.caption, row.updatedAt, row.id);
+  }
+
+  launch(id: string): LaunchRecord | undefined {
+    const row = this.db.prepare('SELECT * FROM launches WHERE id = ?').get(id) as ItemRow | undefined;
+    if (!row) return undefined;
+    const kind = text(row, 'source_kind');
+    return {
+      id: text(row, 'id'),
+      sourceKind: kind === 'pack' ? 'pack' : 'item',
+      sourceId: text(row, 'source_id'),
+      title: text(row, 'title'),
+      createdAt: text(row, 'created_at'),
+    };
+  }
+
+  legs(launchId: string): LaunchLeg[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM launch_legs WHERE launch_id = ? ORDER BY platform ASC, channel_name ASC`
+      )
+      .all(launchId) as ItemRow[];
+    return rows.map((row) => ({
+      id: text(row, 'id'),
+      launchId: text(row, 'launch_id'),
+      platform: text(row, 'platform'),
+      channelName: text(row, 'channel_name'),
+      integrationId: text(row, 'integration_id'),
+      route: text(row, 'route') === 'zernio' ? 'zernio' : 'postiz',
+      caption: text(row, 'caption'),
+      status: (['queued', 'sent', 'failed'].includes(text(row, 'status'))
+        ? text(row, 'status')
+        : 'failed') as LaunchLegStatus,
+      reason: text(row, 'reason'),
+      remoteId: text(row, 'remote_id'),
+      createdAt: text(row, 'created_at'),
+      updatedAt: text(row, 'updated_at'),
+    }));
+  }
+
+  recentLaunches(limit = 8): LaunchRecord[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM launches ORDER BY created_at DESC LIMIT ?`)
+      .all(limit) as ItemRow[];
+    return rows.map((row) => ({
+      id: text(row, 'id'),
+      sourceKind: text(row, 'source_kind') === 'pack' ? 'pack' : 'item',
+      sourceId: text(row, 'source_id'),
+      title: text(row, 'title'),
+      createdAt: text(row, 'created_at'),
+    }));
   }
 
   recentEvents(limit = 8): DeskEvent[] {

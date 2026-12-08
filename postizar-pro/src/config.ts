@@ -16,6 +16,7 @@ export type Config = {
   linkHosts: string[];
   defaultCampaign: string;
   packsDir: string;
+  tier: 'basic' | 'pro' | 'pro+';
   zernio: {
     enabled: boolean;
     baseUrl: string;
@@ -38,6 +39,13 @@ export type Config = {
     chatId: string;
   };
 };
+
+function parseTier(value: string | undefined): 'basic' | 'pro' | 'pro+' {
+  const key = (value || 'pro').trim().toLowerCase();
+  if (key === 'basic') return 'basic';
+  if (key === 'pro+' || key === 'proplus' || key === 'pro-plus') return 'pro+';
+  return 'pro';
+}
 
 function flag(value: string | undefined, fallback = false): boolean {
   if (value === undefined || value.trim() === '') return fallback;
@@ -119,6 +127,7 @@ export function loadConfig(
     linkHosts: hosts,
     defaultCampaign: (env.DEFAULT_CAMPAIGN || '').trim(),
     packsDir: path.resolve(env.PACKS_DIR || path.join(process.cwd(), 'examples')),
+    tier: parseTier(env.POSTIZAR_TIER),
     zernio: {
       enabled: flag(env.ZERNIO_ENABLED, false),
       baseUrl: (env.ZERNIO_BASE_URL || 'https://zernio.com/api/v2')

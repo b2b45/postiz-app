@@ -14,6 +14,7 @@ Powered by open-source Postiz (AGPL-3.0).
 4. **This week.** Published against failed, per platform, plus whatever analytics Postiz returned, and link-click figures when they are in that payload. The page is always there. Email and Telegram are off until you turn them on.
 5. **Zernio bridge.** Off by default. When it is on, the platforms you name are sent to Zernio's API v2 with `requiresApproval: true`, and Approve calls `POST /posts/{id}/reviews`. Bring your own key. Read Zernio's terms before anyone but you uses it.
 6. **Content insight.** On the queue: platforms with nothing waiting, packs in the library that have not been imported, and which format to make next (slides, reel, clip, long-form).
+7. **Zar launch** (PostiZar Web App). One approved post, or a pack whose drafts are all approved, fans out to every connected channel in one click. You see a preview and a format check per channel first. The launch board then shows each channel as queued, sent, or failed, with the reason and a retry. Basic covers 3 channels, Pro 15, Pro+ 40. A draft cannot launch.
 
 The accent starts on **Royale** (royal purple). Gold, green, yellow, burnt orange, and pastel pink are the other accents. Day and Night are a separate switch. The choice is saved for the browser that set it.
 
@@ -138,6 +139,7 @@ See `.env.example`. The ones that matter:
 | `PRO_ACCESS_TOKEN` | Password for this desk. Empty means the pages are open, which is fine on localhost. |
 | `LINK_HOSTS` | Starting sites to tag. |
 | `PACKS_DIR` | Pack library used by content insight. |
+| `POSTIZAR_TIER` | `basic` (3 channels), `pro` (15), or `pro+` (40). Default `pro`. |
 | `ZERNIO_ENABLED` | `false` by default. |
 | `ZERNIO_API_KEY`, `ZERNIO_BASE_URL`, `ZERNIO_PLATFORMS`, `ZERNIO_ACCOUNT_*` | Used only when the bridge is on. X is sent as `twitter`, which is the name in Zernio's API. |
 | `DIGEST_EMAIL_ENABLED`, `SMTP_*`, `DIGEST_EMAIL_TO` | Weekly email. Off by default. |

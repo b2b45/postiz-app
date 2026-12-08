@@ -1,7 +1,8 @@
 import type { Config } from './config.ts';
-import type { DeskEvent, LinkCode, QueueItem, QueueStatus } from './db.ts';
+import type { DeskEvent, LaunchLeg, LaunchRecord, LinkCode, QueueItem, QueueStatus } from './db.ts';
 import type { DigestReport } from './digest.ts';
 import type { Insight } from './insight.ts';
+import type { PreviewLeg } from './launch.ts';
 import { platformLabel } from './platforms.ts';
 import { ACCENT_LABELS, ACCENT_SWATCH, ACCENTS, DEFAULT_LOOK, type Look } from './theme.ts';
 import { formatWhen, wallInZone } from './time.ts';
@@ -123,6 +124,7 @@ ${themeBar(config, look)}
   ${link('/import', 'import', 'Import a pack')}
   ${link('/links', 'links', 'Link sheet')}
   ${link('/digest', 'digest', 'This week')}
+  ${link('/launch', 'launch', 'Zar launch')}
 </nav>
 ${body}
 <footer class="colophon">
@@ -274,7 +276,9 @@ function itemRow(config: Config, item: QueueItem): string {
         ? `<form method="post" action="${href(config, `/queue/${item.id}/restore`)}">
             <button type="submit">Put back on the list</button>
           </form>`
-        : '';
+        : item.status === 'approved'
+          ? `<div class="actions"><a class="change" href="${href(config, `/launch/preview?item=${encodeURIComponent(item.id)}`)}">Zar launch</a></div>`
+          : '';
   return `<article class="row">
     <header>
       <h2>${esc(platformLabel(item.platform))}</h2>
@@ -499,6 +503,139 @@ export function errorPage(config: Config, message: string, look: Look = DEFAULT_
   return layout(config, 'Problem', '', body, look);
 }
 
+export function launchHome(
+  config: Config,
+  input: {
+    tierLabel: string;
+    limit: number;
+    posts: QueueItem[];
+    packs: { id: string; title: string; count: number }[];
+    launches: LaunchRecord[];
+    notice?: string;
+    error?: string;
+  },
+  look: Look = DEFAULT_LOOK
+): string {
+  const posts = input.posts.length
+    ? input.posts
+        .map(
+          (item) =>
+            `<li><a href="${href(config, `/launch/preview?item=${encodeURIComponent(item.id)}`)}">${esc(platformLabel(item.platform))}${item.packTitle ? ` · ${esc(item.packTitle)}` : ''}</a></li>`
+        )
+        .join('')
+    : '<li>No approved post yet.</li>';
+  const packs = input.packs.length
+    ? input.packs
+        .map(
+          (pack) =>
+            `<li><a href="${href(config, `/launch/preview?pack=${encodeURIComponent(pack.id)}`)}">${esc(pack.title)}</a> <span>${pack.count} approved</span></li>`
+        )
+        .join('')
+    : '<li>No approved pack yet.</li>';
+  const boards = input.launches.length
+    ? input.launches
+        .map(
+          (launch) =>
+            `<li><a href="${href(config, `/launch/${encodeURIComponent(launch.id)}`)}">${esc(launch.title)}</a></li>`
+        )
+        .join('')
+    : '<li>No launch yet.</li>';
+  const body = `<main>
+  <p class="kicker">PostiZar Web App</p>
+  <h1>Zar launch</h1>
+  <p class="lede">One approved post, or a whole approved pack, goes to every connected channel in one click. A draft cannot launch.</p>
+  ${banner(input.notice || '', input.error || '')}
+  <p class="meta">${esc(input.tierLabel)} covers ${input.limit} channels.</p>
+  <section class="panel">
+    <h2>Approved posts</h2>
+    <ul class="failures">${posts}</ul>
+    <h2>Approved packs</h2>
+    <ul class="failures">${packs}</ul>
+    <h2>Launch board</h2>
+    <ul class="failures">${boards}</ul>
+  </section>
+</main>`;
+  return layout(config, 'Zar launch', 'launch', body, look);
+}
+
+export function launchPreview(
+  config: Config,
+  input: {
+    title: string;
+    kind: 'item' | 'pack';
+    id: string;
+    tierLabel: string;
+    limit: number;
+    legs: PreviewLeg[];
+    error?: string;
+  },
+  look: Look = DEFAULT_LOOK
+): string {
+  const rows = input.legs
+    .map((leg) => {
+      const state = !leg.inPlan ? 'Past the plan' : leg.check.ok ? 'Ready' : 'Needs a fix';
+      const reason = !leg.inPlan
+        ? `${input.tierLabel} covers ${input.limit} channels.`
+        : leg.check.reason;
+      return `<article class="row">
+        <header><h2>${esc(platformLabel(leg.channel.platform))}</h2><span>${esc(state)}</span></header>
+        <p class="meta">${esc(leg.channel.name)}</p>
+        <div class="preview">${richText(leg.caption)}</div>
+        ${reason ? `<p class="note${leg.check.ok && leg.inPlan ? '' : ' warn'}">${esc(reason)}</p>` : ''}
+      </article>`;
+    })
+    .join('');
+  const field = input.kind === 'pack' ? 'pack' : 'item';
+  const body = `<main>
+  <p class="kicker">PostiZar Web App</p>
+  <h1>Zar launch</h1>
+  <p class="lede">${esc(input.title)}. Check each channel, then launch. Channels that fail the check are not sent.</p>
+  ${banner('', input.error || '')}
+  <div class="list">${rows || '<p class="empty">No connected channels.</p>'}</div>
+  <form class="actions" method="post" action="${href(config, '/launch')}">
+    <input type="hidden" name="${field}" value="${esc(input.id)}">
+    <button class="approve" type="submit"${input.legs.length ? '' : ' disabled'}>Launch</button>
+    <a class="change" href="${href(config, '/launch')}">Back</a>
+  </form>
+</main>`;
+  return layout(config, 'Zar launch', 'launch', body, look);
+}
+
+export function launchBoard(
+  config: Config,
+  launch: LaunchRecord,
+  legs: LaunchLeg[],
+  notice = '',
+  error = '',
+  look: Look = DEFAULT_LOOK
+): string {
+  const label = (status: string) => (status === 'sent' ? 'Sent' : status === 'queued' ? 'Queued' : 'Failed');
+  const rows = legs
+    .map((leg) => {
+      const retry =
+        leg.status === 'failed'
+          ? `<form method="post" action="${href(config, `/launch/${encodeURIComponent(launch.id)}/retry/${encodeURIComponent(leg.id)}`)}"><button type="submit">Retry</button></form>`
+          : '';
+      return `<article class="row">
+        <header><h2>${esc(platformLabel(leg.platform))}</h2><span>${label(leg.status)}</span></header>
+        <p class="meta">${esc(leg.channelName)}</p>
+        <div class="preview">${richText(leg.caption)}</div>
+        ${leg.reason ? `<p class="note${leg.status === 'failed' ? ' warn' : ''}">${esc(leg.reason)}</p>` : ''}
+        ${retry}
+      </article>`;
+    })
+    .join('');
+  const body = `<main>
+  <p class="kicker">PostiZar Web App</p>
+  <h1>Zar launch</h1>
+  <p class="lede">${esc(launch.title)}</p>
+  ${banner(notice, error)}
+  <div class="list">${rows}</div>
+  <p class="actions"><a class="change" href="${href(config, '/launch')}">All launches</a></p>
+</main>`;
+  return layout(config, 'Zar launch', 'launch', body, look);
+}
+
 const css = `
 :root {
   --band: #8d2f32;
@@ -655,7 +792,8 @@ h3 { font-family: Fraunces, Georgia, serif; font-size: 18px; font-weight: 560; m
 .row:last-child { margin-bottom: 0; }
 .row header { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
 .row time { color: var(--muted); white-space: nowrap; }
-.preview { margin: 12px 0; }
+.preview { margin: 12px 0; overflow-wrap: anywhere; }
+.list, .row { max-width: 100%; }
 .preview a { color: var(--accent-text); }
 .meta, .note { color: var(--muted); margin: 6px 0; font-size: 15px; }
 .note.warn { color: var(--warn); }

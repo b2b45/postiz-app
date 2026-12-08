@@ -11,10 +11,14 @@ import {
   errorPage,
   href,
   importPage,
+  launchBoard,
+  launchHome,
+  launchPreview,
   linksPage,
   loginPage,
   queuePage,
 } from './html.ts';
+import { approvedPacks, previewLaunch, retryLeg, runLaunch, tierOf } from './launch.ts';
 import { contentInsight, loadLibrary } from './insight.ts';
 import { importPack } from './importer.ts';
 import { deliverDigest, transportFrom } from './notify.ts';
@@ -409,6 +413,94 @@ async function route(app: App, req: IncomingMessage, res: ServerResponse): Promi
       );
       return;
     }
+    if (method === 'GET' && path === '/launch') {
+      html(
+        res,
+        200,
+        launchHome(
+          app.config,
+          {
+            tierLabel: tierOf(app.config.tier).label,
+            limit: tierOf(app.config.tier).limit,
+            posts: app.db.items('approved'),
+            packs: approvedPacks(app),
+            launches: app.db.recentLaunches(8),
+            notice: url.searchParams.get('notice') || '',
+            error: url.searchParams.get('error') || '',
+          },
+          theme.look
+        ),
+        theme.cookies
+      );
+      return;
+    }
+    if (method === 'GET' && path === '/launch/preview') {
+      const pack = url.searchParams.get('pack') || '';
+      const item = url.searchParams.get('item') || '';
+      const kind = pack ? 'pack' : 'item';
+      const id = pack || item;
+      try {
+        const preview = await previewLaunch(app, kind, id);
+        html(
+          res,
+          200,
+          launchPreview(
+            app.config,
+            {
+              title: preview.source.title,
+              kind,
+              id,
+              tierLabel: preview.tierLabel,
+              limit: preview.limit,
+              legs: preview.legs,
+            },
+            theme.look
+          ),
+          theme.cookies
+        );
+      } catch (error) {
+        html(
+          res,
+          400,
+          launchHome(
+            app.config,
+            {
+              tierLabel: tierOf(app.config.tier).label,
+              limit: tierOf(app.config.tier).limit,
+              posts: app.db.items('approved'),
+              packs: approvedPacks(app),
+              launches: app.db.recentLaunches(8),
+              error: deskMessage(error, 'That cannot launch yet.'),
+            },
+            theme.look
+          ),
+          theme.cookies
+        );
+      }
+      return;
+    }
+    const boardMatch = path.match(/^\/launch\/([^/]+)$/);
+    if (method === 'GET' && boardMatch) {
+      const launch = app.db.launch(decodeURIComponent(boardMatch[1]));
+      if (!launch) {
+        html(res, 404, errorPage(app.config, 'That launch is not on the board.', theme.look), theme.cookies);
+        return;
+      }
+      html(
+        res,
+        200,
+        launchBoard(
+          app.config,
+          launch,
+          app.db.legs(launch.id),
+          url.searchParams.get('notice') || '',
+          url.searchParams.get('error') || '',
+          theme.look
+        ),
+        theme.cookies
+      );
+      return;
+    }
     if (method === 'GET' && path === '/digest') {
       const report = await buildDigest(app);
       html(
@@ -481,6 +573,35 @@ async function route(app: App, req: IncomingMessage, res: ServerResponse): Promi
         'Set-Cookie': cookies,
       });
       res.end();
+      return;
+    }
+    if (path === '/launch') {
+      const pack = (form.fields.get('pack') || '').trim();
+      const item = (form.fields.get('item') || '').trim();
+      const kind = pack ? 'pack' : 'item';
+      try {
+        const launch = await runLaunch(app, kind, pack || item);
+        redirect(res, app, `/launch/${launch.id}?notice=${encodeURIComponent('Launched. Check each channel below.')}`);
+      } catch (error) {
+        redirect(res, app, `/launch?error=${encodeURIComponent(deskMessage(error, 'Could not launch.'))}`);
+      }
+      return;
+    }
+    const retryMatch = path.match(/^\/launch\/([^/]+)\/retry\/([^/]+)$/);
+    if (retryMatch) {
+      const launchId = decodeURIComponent(retryMatch[1]);
+      const legId = decodeURIComponent(retryMatch[2]);
+      try {
+        const leg = await retryLeg(app, launchId, legId);
+        const notice = leg.status === 'failed' ? leg.reason : 'Retried.';
+        redirect(res, app, `/launch/${launchId}?notice=${encodeURIComponent(notice)}`);
+      } catch (error) {
+        redirect(
+          res,
+          app,
+          `/launch/${launchId}?error=${encodeURIComponent(deskMessage(error, 'Could not retry that channel.'))}`
+        );
+      }
       return;
     }
     if (path === '/import' || path === '/api/import') {
