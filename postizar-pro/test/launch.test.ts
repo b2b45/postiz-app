@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { approveItem, enqueue } from '../src/approval.ts';
 import { DeskError } from '../src/errors.ts';
+import { launchPreview as previewPage } from '../src/html.ts';
 import { checkFormat, handoffStatus, previewLaunch, retryLeg, runLaunch, tierOf } from '../src/launch.ts';
 import { parseWhen } from '../src/time.ts';
 import { desk } from './helpers.ts';
@@ -36,6 +37,36 @@ test('tier caps and format checks are fixed numbers', () => {
   assert.equal(checkFormat('youtube', 'Hello', false).ok, false);
   assert.match(checkFormat('youtube', 'Hello', false).reason, /video/);
   assert.equal(checkFormat('telegram', 'Hello', false).ok, true);
+});
+
+test('a text-only post warns that YouTube will be skipped', async () => {
+  const { app, close } = await desk();
+  try {
+    const item = await approvedPost(app, { caption: 'Text only. No video.', media: false });
+    app.postiz.calls.length = 0;
+    const preview = await previewLaunch(app, 'item', item.id);
+    const youtube = preview.legs.find((leg) => leg.channel.platform === 'youtube');
+    assert.ok(youtube);
+    assert.equal(youtube.check.ok, false);
+    assert.equal(
+      youtube.check.reason,
+      'YouTube needs a video, so this channel will be skipped or fail.'
+    );
+    const page = previewPage(app.config, {
+      title: 'Text only',
+      kind: 'item',
+      id: item.id,
+      tierLabel: preview.tierLabel,
+      limit: preview.limit,
+      legs: preview.legs,
+    });
+    assert.match(page, /YouTube needs a video, so this channel will be skipped or fail/);
+    assert.match(page, /class="note warn"/);
+    assert.match(page, /Will be skipped/);
+    assert.equal(app.postiz.calls.filter((call) => call.op === 'schedule').length, 0);
+  } finally {
+    close();
+  }
 });
 
 test('Zar launch refuses a post that is not approved and does not schedule it', async () => {

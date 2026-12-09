@@ -235,6 +235,16 @@ if (backdrop) backdrop.addEventListener('click', function () { setMenu(false); }
 document.addEventListener('keydown', function (event) {
   if (event.key === 'Escape') setMenu(false);
 });
+var edge = document.querySelector('.edge-toggle');
+var quick = document.querySelector('.quick');
+var narrow = window.matchMedia('(max-width: 860px)');
+function placeEdge() {
+  if (!edge || !quick) return;
+  if (narrow.matches) quick.appendChild(edge);
+  else document.body.appendChild(edge);
+}
+placeEdge();
+if (narrow.addEventListener) narrow.addEventListener('change', placeEdge);
 </script>
 </body>
 </html>`;
@@ -465,12 +475,12 @@ export function linksPage(
   const rows = [...codes, blankCode()]
     .map(
       (code) => `<tr>
-        <td><input name="platform" value="${esc(code.platform)}" placeholder="youtube"></td>
-        <td><input name="source" value="${esc(code.utmSource)}" placeholder="youtube"></td>
-        <td><input name="medium" value="${esc(code.utmMedium)}" placeholder="social"></td>
-        <td><input name="campaign" value="${esc(code.utmCampaign)}" placeholder="from the pack"></td>
-        <td><input name="param" value="${esc(code.codeParam)}" placeholder="coupon"></td>
-        <td><input name="value" value="${esc(code.codeValue)}" placeholder="optional"></td>
+        <td data-label="Platform"><input name="platform" value="${esc(code.platform)}" placeholder="youtube"></td>
+        <td data-label="utm_source"><input name="source" value="${esc(code.utmSource)}" placeholder="youtube"></td>
+        <td data-label="utm_medium"><input name="medium" value="${esc(code.utmMedium)}" placeholder="social"></td>
+        <td data-label="utm_campaign"><input name="campaign" value="${esc(code.utmCampaign)}" placeholder="from the pack"></td>
+        <td data-label="Code parameter"><input name="param" value="${esc(code.codeParam)}" placeholder="coupon"></td>
+        <td data-label="Code"><input name="value" value="${esc(code.codeValue)}" placeholder="optional"></td>
       </tr>`
     )
     .join('');
@@ -677,15 +687,18 @@ export function launchPreview(
 ): string {
   const rows = input.legs
     .map((leg) => {
-      const state = !leg.inPlan ? 'Past the plan' : leg.check.ok ? 'Ready' : 'Needs a fix';
-      const reason = !leg.inPlan
-        ? `${input.tierLabel} covers ${input.limit} channels.`
-        : leg.check.reason;
+      const notes: string[] = [];
+      if (!leg.check.ok && leg.check.reason) notes.push(leg.check.reason);
+      if (!leg.inPlan) notes.push(`${input.tierLabel} covers ${input.limit} channels.`);
+      const state = notes.length ? (leg.check.ok ? 'Past the plan' : 'Will be skipped') : 'Ready';
+      const warning = notes
+        .map((note) => `<p class="note warn" role="status">${esc(note)}</p>`)
+        .join('');
       return `<article class="row">
         <header><h2>${esc(platformLabel(leg.channel.platform))}</h2><span>${esc(state)}</span></header>
         <p class="meta">${esc(leg.channel.name)}</p>
         <div class="preview">${richText(leg.caption)}</div>
-        ${reason ? `<p class="note${leg.check.ok && leg.inPlan ? '' : ' warn'}">${esc(reason)}</p>` : ''}
+        ${warning}
       </article>`;
     })
     .join('');
@@ -1120,7 +1133,8 @@ body {
   display: none; font: inherit; cursor: pointer;
   background: transparent; color: var(--ink); border: 1px solid var(--line); padding: 6px 10px;
 }
-.content { padding: 28px 36px 12px; max-width: 1180px; }
+.content { padding: 28px 36px 12px; width: 100%; min-width: 0; max-width: 1180px; }
+.panel, .sheet, .list, .stats { min-width: 0; max-width: 100%; }
 .edge-toggle { position: fixed; left: 262px; top: 46%; z-index: 30; }
 .edge-toggle button {
   font: inherit; cursor: pointer; writing-mode: vertical-rl;
@@ -1212,7 +1226,19 @@ h3 { font-family: Fraunces, Georgia, serif; font-size: 18px; font-weight: 560; m
 .list, .row { max-width: 100%; }
 .preview a { color: var(--accent-text); }
 .meta, .note { color: var(--muted); margin: 6px 0; font-size: 15px; }
-.note.warn { color: var(--warn); }
+.note.warn {
+  color: #f6e7a8;
+  background: #3a2410;
+  border: 1px solid #e4c56a;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+html[data-mode="light"] .note.warn {
+  color: #6d3b08;
+  background: #fff4dc;
+  border-color: #a86a28;
+}
 .actions { display: flex; gap: 12px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 button, .change {
   font: inherit; cursor: pointer; text-decoration: none;
@@ -1232,7 +1258,10 @@ button.swatch[aria-pressed="true"], button.day[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-strong);
 }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
-form.sheet { display: grid; gap: 16px; margin-top: 22px; }
+form.sheet { display: grid; gap: 16px; margin-top: 22px; min-width: 0; max-width: 100%; }
+.sheet .table-wrap { max-width: 100%; overflow-x: auto; }
+.sheet table { width: 100%; table-layout: fixed; }
+.sheet td input, .sheet th { min-width: 0; }
 label { display: grid; gap: 8px; font-weight: 600; }
 .hint { font-weight: 400; color: var(--muted); }
 input, textarea {
@@ -1247,26 +1276,40 @@ pre { overflow: auto; font-size: 15px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 22px 0; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 22px 0; }
+.stat { min-width: 0; overflow-wrap: anywhere; }
 .stat span { display: block; color: var(--muted); font-size: 14px; }
-.stat strong { font-family: Fraunces, Georgia, serif; font-size: 40px; font-weight: 560; }
+.stat strong {
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(22px, 2.2vw, 34px);
+  font-weight: 560;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
 .failures { list-style: none; padding: 0; margin: 8px 0 0; }
 .failures li { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.failures a, .content a:not(.change) {
-  color: var(--accent-text);
+.failures a:any-link, .content a:not(.change):any-link {
+  color: #f3e0a8;
   text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in srgb, var(--accent-text) 50%, transparent);
+  text-decoration-thickness: 2px;
+  text-decoration-color: #e4c56a;
   text-underline-offset: 3px;
 }
+html[data-mode="light"] .failures a:any-link,
+html[data-mode="light"] .content a:not(.change):any-link {
+  color: #4a2170;
+  text-decoration-color: #4a2170;
+}
 .failures a:hover, .content a:not(.change):hover {
-  color: #e4c56a;
-  text-decoration-color: #e4c56a;
+  color: #fff6d4;
+  text-decoration-color: #fff6d4;
+  background: rgba(228, 197, 106, 0.18);
 }
 html[data-mode="light"] .failures a:hover,
 html[data-mode="light"] .content a:not(.change):hover {
   color: #6d4e12;
   text-decoration-color: #6d4e12;
+  background: rgba(74, 33, 112, 0.08);
 }
 .failures a:focus-visible, .content a:not(.change):focus-visible {
   outline: 2px solid #e4c56a;
@@ -1297,24 +1340,41 @@ select { font: inherit; color: var(--ink); background: var(--input); border: 2px
 .colophon { margin-top: auto; padding: 18px 36px 28px; color: var(--muted); font-size: 14px; }
 .colophon p { margin: 4px 0; }
 .fine { max-width: 52em; }
+@media (max-width: 1200px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 860px) {
   .menu-btn { display: inline-block; }
   .side { position: fixed; z-index: 40; transform: translateX(-105%); transition: transform 0.18s ease; }
   .side.open { transform: none; }
-  .edge-toggle { left: auto; right: 12px; top: auto; bottom: 12px; z-index: 15; }
-  .menu-open .edge-toggle { left: auto; right: 12px; }
+  .edge-toggle, .menu-open .edge-toggle, .quick .edge-toggle {
+    position: static; left: auto; right: auto; top: auto; bottom: auto; z-index: 1;
+  }
   .edge-toggle button {
     writing-mode: horizontal-tb;
     padding: 7px 12px;
     font-size: 13px;
     border-radius: 999px;
   }
-  .content { padding: 20px 16px 76px; }
+  .content { padding: 20px 16px 24px; }
   .top { padding: 14px 16px; flex-wrap: wrap; }
   .quick { width: 100%; }
   .stats, .insight-grid { grid-template-columns: 1fr; }
+  .sheet table, .sheet thead, .sheet tbody, .sheet tr, .sheet th, .sheet td { display: block; width: auto; }
+  .sheet thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .sheet tr { margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .sheet td { border: 0; padding: 8px 0; }
+  .sheet td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
   .row header, .insight header { display: block; }
   .row time { display: block; margin-top: 4px; }
-  .colophon { padding: 16px 16px 76px; }
+  .colophon { padding: 16px; }
 }
 `;

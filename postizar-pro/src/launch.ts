@@ -77,7 +77,10 @@ export function checkFormat(platform: string, caption: string, hasMedia: boolean
     };
   }
   if (rule.needsMedia && !hasMedia) {
-    return { ok: false, reason: `${label} needs a video on this post.` };
+    return {
+      ok: false,
+      reason: `${label} needs a video, so this channel will be skipped or fail.`,
+    };
   }
   return { ok: true, reason: '' };
 }
