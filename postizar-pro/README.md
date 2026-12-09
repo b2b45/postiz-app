@@ -16,7 +16,9 @@ Powered by open-source Postiz (AGPL-3.0).
 6. **Content insight.** On the queue: platforms with nothing waiting, packs in the library that have not been imported, and which format to make next (slides, reel, clip, long-form).
 7. **Zar launch** (PostiZar Web App). One approved post, or a pack whose drafts are all approved, fans out to every connected channel in one click. You see a preview and a format check per channel first. The launch board then shows each channel as queued, sent, or failed, with the reason and a retry. Basic covers 3 channels, Pro 15, Pro+ 40. A draft cannot launch.
 
-The accent starts on **Royale** (royal purple). Gold, green, yellow, burnt orange, and pastel pink are the other accents. Day and Night are a separate switch. The choice is saved for the browser that set it.
+The accent starts on **Royale** (royal purple). Gold, green, yellow, burnt orange, and pastel pink are the other accents. Day and Night are a separate switch. The choice is saved for the browser that set it. The full picker is on Settings. A button on the edge of the side menu switches day and night from any page.
+
+The side menu groups the desk: Create, Schedule, Channels, Results, Account, and Guide. Guide holds How it works, What it does for me, and Use cases. On a narrow screen the menu is closed until you press Menu.
 
 ## Run it on this computer
 

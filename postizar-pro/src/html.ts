@@ -3,7 +3,7 @@ import type { DeskEvent, LaunchLeg, LaunchRecord, LinkCode, QueueItem, QueueStat
 import type { DigestReport } from './digest.ts';
 import type { Insight } from './insight.ts';
 import type { PreviewLeg } from './launch.ts';
-import { platformLabel } from './platforms.ts';
+import { DEFAULT_LINK_PLATFORMS, platformLabel } from './platforms.ts';
 import { ACCENT_LABELS, ACCENT_SWATCH, ACCENTS, DEFAULT_LOOK, type Look } from './theme.ts';
 import { formatWhen, wallInZone } from './time.ts';
 
@@ -67,7 +67,55 @@ function modeLine(config: Config): string {
   return `${postiz} ${zernio} ${email} ${telegram}${lock}`;
 }
 
-function themeBar(config: Config, look: Look): string {
+const NAV: { heading: string; links: { id: string; path: string; label: string }[] }[] = [
+  {
+    heading: 'Create',
+    links: [
+      { id: 'compose', path: '/compose', label: 'Compose' },
+      { id: 'import', path: '/import', label: 'Import a pack' },
+      { id: 'launch', path: '/launch', label: 'Zar launch' },
+    ],
+  },
+  {
+    heading: 'Schedule',
+    links: [
+      { id: 'queue', path: '/', label: 'Queue' },
+      { id: 'calendar', path: '/calendar', label: 'Calendar' },
+    ],
+  },
+  {
+    heading: 'Channels',
+    links: [
+      { id: 'channels', path: '/channels', label: 'Connected channels' },
+      { id: 'links', path: '/links', label: 'Link sheet' },
+    ],
+  },
+  {
+    heading: 'Results',
+    links: [
+      { id: 'board', path: '/launch#boards', label: 'Launch board' },
+      { id: 'digest', path: '/digest', label: 'This week' },
+      { id: 'logs', path: '/logs', label: 'Logs' },
+    ],
+  },
+  {
+    heading: 'Account',
+    links: [
+      { id: 'plan', path: '/plan', label: 'Plan and tier' },
+      { id: 'settings', path: '/settings', label: 'Settings' },
+    ],
+  },
+  {
+    heading: 'Guide',
+    links: [
+      { id: 'how', path: '/how', label: 'How it works' },
+      { id: 'for-me', path: '/for-me', label: 'What it does for me' },
+      { id: 'use-cases', path: '/use-cases', label: 'Use cases' },
+    ],
+  },
+];
+
+export function themeBar(config: Config, look: Look): string {
   const accent = ACCENTS.map((name) => {
     const pressed = look.accent === name ? ' aria-pressed="true"' : ' aria-pressed="false"';
     return `<button class="swatch" type="submit" name="accent" value="${name}" style="--swatch:${ACCENT_SWATCH[name]}"${pressed}>${esc(ACCENT_LABELS[name])}</button>`;
@@ -83,16 +131,34 @@ function themeBar(config: Config, look: Look): string {
       ${accent}
     </div>
     <div class="theme-set">
-      <span class="theme-label">Day</span>
+      <span class="theme-label">Day or night</span>
       ${day('light', 'Day')}
       ${day('dark', 'Night')}
     </div>
   </form>`;
 }
 
+function sideNav(config: Config, current: string): string {
+  return NAV.map(
+    (group) => `<div class="group">
+      <h2>${esc(group.heading)}</h2>
+      <ul>
+        ${group.links
+          .map((item) => {
+            const on = item.id === current ? ' aria-current="page"' : '';
+            return `<li><a href="${href(config, item.path)}"${on}>${esc(item.label)}</a></li>`;
+          })
+          .join('')}
+      </ul>
+    </div>`
+  ).join('');
+}
+
 function layout(config: Config, title: string, current: string, body: string, look: Look = DEFAULT_LOOK): string {
-  const link = (path: string, id: string, label: string) =>
-    `<a href="${href(config, path)}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
+  const tier = config.tier === 'pro+' ? 'Pro+' : config.tier === 'basic' ? 'Basic' : 'Pro';
+  const limit = config.tier === 'basic' ? 3 : config.tier === 'pro+' ? 40 : 15;
+  const nextMode = look.mode === 'dark' ? 'light' : 'dark';
+  const nextLabel = look.mode === 'dark' ? 'Day' : 'Night';
   return `<!doctype html>
 <html lang="en" data-accent="${look.accent}" data-mode="${look.mode}">
 <head>
@@ -100,41 +166,74 @@ function layout(config: Config, title: string, current: string, body: string, lo
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${esc(title)} · PostiZar Pro</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%236b3fa0' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23e4c56a' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,520;9..144,650&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>${css}</style>
 </head>
 <body>
-<div class="page">
-<header class="mast">
-  <a class="wordmark" href="${href(config, '/')}">
+<div class="shell">
+<aside id="side" class="side">
+  <a class="brand" href="${href(config, '/')}">
     <span class="mark" aria-hidden="true"></span>
     <span>
-      <span class="kicker">View Buy It</span>
-      <span class="name">PostiZar Pro</span>
+      <span class="brand-kicker">View Buy It</span>
+      <span class="brand-name">PostiZar Pro</span>
     </span>
   </a>
-  <p class="promise">Nothing posts until you approve it.</p>
+  <nav class="nav" aria-label="Sections">
+    ${sideNav(config, current)}
+  </nav>
+</aside>
+<div class="backdrop" hidden></div>
+<div class="workspace">
+<header class="top">
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+  <div class="top-title">
+    <h1>${esc(title)}</h1>
+    <p class="promise">Nothing posts until you approve it.</p>
+  </div>
+  <span class="badge" title="${esc(tier)} covers ${limit} channels">${esc(tier)} · ${limit}</span>
+  <div class="quick">
+    <a class="change" href="${href(config, '/compose')}">Compose</a>
+    <a class="change" href="${href(config, '/launch')}">Zar launch</a>
+  </div>
 </header>
-${themeBar(config, look)}
-<nav class="nav">
-  ${link('/', 'queue', 'Approval queue')}
-  ${link('/import', 'import', 'Import a pack')}
-  ${link('/links', 'links', 'Link sheet')}
-  ${link('/digest', 'digest', 'This week')}
-  ${link('/launch', 'launch', 'Zar launch')}
-</nav>
+<div class="content">
 ${body}
+</div>
 <footer class="colophon">
   <p>Powered by open-source Postiz (AGPL-3.0)</p>
   <p class="fine">${esc(modeLine(config))}</p>
 </footer>
 </div>
+</div>
+<form class="edge-toggle" method="post" action="${href(config, '/theme')}">
+  <input type="hidden" name="next" value="">
+  <input type="hidden" name="accent" value="${look.accent}">
+  <button type="submit" name="mode" value="${nextMode}" aria-label="Switch to ${nextLabel}">${nextLabel}</button>
+</form>
 <script>
-document.querySelectorAll('form.themes input[name="next"]').forEach(function (input) {
+document.querySelectorAll('input[name="next"]').forEach(function (input) {
   input.value = location.pathname + location.search;
+});
+var menuBtn = document.querySelector('.menu-btn');
+var side = document.getElementById('side');
+var backdrop = document.querySelector('.backdrop');
+function setMenu(open) {
+  if (!side || !menuBtn) return;
+  side.classList.toggle('open', open);
+  document.body.classList.toggle('menu-open', open);
+  menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (backdrop) backdrop.hidden = !open;
+}
+if (menuBtn) menuBtn.addEventListener('click', function () {
+  setMenu(menuBtn.getAttribute('aria-expanded') !== 'true');
+});
+if (backdrop) backdrop.addEventListener('click', function () { setMenu(false); });
+document.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape') setMenu(false);
 });
 </script>
 </body>
@@ -157,6 +256,7 @@ export function queuePage(input: {
   error: string;
   look?: Look;
   insight?: Insight;
+  showWelcome?: boolean;
 }): string {
   const { config } = input;
   const tab = (status: QueueStatus, label: string, count: number) => {
@@ -174,9 +274,19 @@ export function queuePage(input: {
         )
         .join('')}</ul></section>`
     : '';
+  const welcome = input.showWelcome
+    ? `<section class="panel welcome">
+        <h2>Welcome</h2>
+        <p>This desk holds every draft until you approve it. One approval can then go out through Zar launch.</p>
+        <div class="actions">
+          <a class="change" href="${href(config, '/how')}">How it works</a>
+          <form method="post" action="${href(config, '/welcome')}"><button type="submit">Hide this</button></form>
+        </div>
+      </section>`
+    : '';
   const body = `
 <main>
-  <h1>Approval queue</h1>
+  ${welcome}
   <p class="lede">Drafts from a pack or an agent wait here. Approve puts one on the calendar. Change edits it. Skip leaves it unscheduled.</p>
   ${banner(input.notice, input.error)}
   ${input.insight ? insightPanel(input.insight) : ''}
@@ -296,8 +406,7 @@ function itemRow(config: Config, item: QueueItem): string {
 export function changePage(config: Config, item: QueueItem, error = '', look: Look = DEFAULT_LOOK): string {
   const body = `
 <main>
-  <h1>Change · ${esc(platformLabel(item.platform))}</h1>
-  <p class="lede">Saving keeps this as a draft. It is not scheduled until you approve it.</p>
+  <p class="lede">Change · ${esc(platformLabel(item.platform))}. Saving keeps this as a draft. It is not scheduled until you approve it.</p>
   ${banner('', error)}
   <form class="sheet" method="post" action="${href(config, `/queue/${item.id}/change`)}">
     <label>Caption
@@ -320,7 +429,6 @@ export function changePage(config: Config, item: QueueItem, error = '', look: Lo
 export function importPage(config: Config, notice = '', error = '', look: Look = DEFAULT_LOOK): string {
   const body = `
 <main>
-  <h1>Import a pack</h1>
   <p class="lede">A pack is one video, captions per platform, and a time. Each platform becomes its own draft in the approval queue. Nothing is scheduled.</p>
   ${banner(notice, error)}
   <form class="sheet" method="post" action="${href(config, '/import')}" enctype="multipart/form-data">
@@ -368,7 +476,6 @@ export function linksPage(
     .join('');
   const body = `
 <main>
-  <h1>Link sheet</h1>
   <p class="lede">Links on your own sites get a tag per platform, plus a referral or discount code when you fill one in. Other links are left as written.</p>
   ${banner(notice, error)}
   <form class="sheet" method="post" action="${href(config, '/links')}">
@@ -469,7 +576,6 @@ export function digestPage(
     : '<p class="meta">Email and Telegram are off. This page is the digest. Turn one on in the environment when you want a copy sent.</p>';
   const body = `
 <main>
-  <h1>This week</h1>
   <p class="lede">${esc(formatWhen(report.start, config.timeZone))} to ${esc(formatWhen(report.end, config.timeZone))}. Published against failed, then whatever analytics came back.</p>
   ${banner(notice, error)}
   <div class="stats">${cards}</div>
@@ -485,7 +591,6 @@ export function digestPage(
 export function loginPage(config: Config, error = '', look: Look = DEFAULT_LOOK): string {
   const body = `
 <main>
-  <h1>Sign in</h1>
   <p class="lede">This desk uses the password in PRO_ACCESS_TOKEN.</p>
   ${banner('', error)}
   <form class="sheet" method="post" action="${href(config, '/login')}">
@@ -499,7 +604,7 @@ export function loginPage(config: Config, error = '', look: Look = DEFAULT_LOOK)
 }
 
 export function errorPage(config: Config, message: string, look: Look = DEFAULT_LOOK): string {
-  const body = `<main><h1>That did not work</h1>${banner('', message)}<p><a href="${href(config, '/')}">Back to the queue</a></p></main>`;
+  const body = `<main>${banner('', message)}<p><a href="${href(config, '/')}">Back to the queue</a></p></main>`;
   return layout(config, 'Problem', '', body, look);
 }
 
@@ -542,7 +647,6 @@ export function launchHome(
     : '<li>No launch yet.</li>';
   const body = `<main>
   <p class="kicker">PostiZar Web App</p>
-  <h1>Zar launch</h1>
   <p class="lede">One approved post, or a whole approved pack, goes to every connected channel in one click. A draft cannot launch.</p>
   ${banner(input.notice || '', input.error || '')}
   <p class="meta">${esc(input.tierLabel)} covers ${input.limit} channels.</p>
@@ -551,7 +655,7 @@ export function launchHome(
     <ul class="failures">${posts}</ul>
     <h2>Approved packs</h2>
     <ul class="failures">${packs}</ul>
-    <h2>Launch board</h2>
+    <h2 id="boards">Launch board</h2>
     <ul class="failures">${boards}</ul>
   </section>
 </main>`;
@@ -588,7 +692,6 @@ export function launchPreview(
   const field = input.kind === 'pack' ? 'pack' : 'item';
   const body = `<main>
   <p class="kicker">PostiZar Web App</p>
-  <h1>Zar launch</h1>
   <p class="lede">${esc(input.title)}. Check each channel, then launch. Channels that fail the check are not sent.</p>
   ${banner('', input.error || '')}
   <div class="list">${rows || '<p class="empty">No connected channels.</p>'}</div>
@@ -627,13 +730,281 @@ export function launchBoard(
     .join('');
   const body = `<main>
   <p class="kicker">PostiZar Web App</p>
-  <h1>Zar launch</h1>
   <p class="lede">${esc(launch.title)}</p>
   ${banner(notice, error)}
   <div class="list">${rows}</div>
   <p class="actions"><a class="change" href="${href(config, '/launch')}">All launches</a></p>
 </main>`;
-  return layout(config, 'Zar launch', 'launch', body, look);
+  return layout(config, 'Zar launch', 'board', body, look);
+}
+
+export function composePage(config: Config, error = '', look: Look = DEFAULT_LOOK): string {
+  const options = DEFAULT_LINK_PLATFORMS.map(
+    (platform) => `<option value="${platform}">${esc(platformLabel(platform))}</option>`
+  ).join('');
+  const body = `<main>
+    <p class="lede">Write the caption once. It is saved as a draft. It does not go out until you approve it.</p>
+    ${banner('', error)}
+    <form class="sheet" method="post" action="${href(config, '/compose')}">
+      <label>Channel
+        <select name="platform">${options}</select>
+      </label>
+      <label>Caption
+        <textarea name="caption" rows="8" required placeholder="Write it once. The link sheet tags your own sites."></textarea>
+      </label>
+      <label>Scheduled time <span class="hint">${esc(config.timeZone)}</span>
+        <input name="when" required placeholder="2026-12-20 09:00">
+      </label>
+      <button class="approve" type="submit">Save as a draft</button>
+    </form>
+  </main>`;
+  return layout(config, 'Compose', 'compose', body, look);
+}
+
+export function calendarPage(
+  config: Config,
+  days: { label: string; items: QueueItem[] }[],
+  look: Look = DEFAULT_LOOK
+): string {
+  const body = days.length
+    ? days
+        .map(
+          (day) => `<section class="panel">
+            <h2>${esc(day.label)}</h2>
+            <ul class="failures">${day.items
+              .map(
+                (item) =>
+                  `<li><strong>${esc(platformLabel(item.platform))}</strong> ${esc(item.status)} · ${esc(formatWhen(item.scheduledAt, config.timeZone))}</li>`
+              )
+              .join('')}</ul>
+          </section>`
+        )
+        .join('')
+    : '<p class="empty">Nothing is on the calendar yet.</p>';
+  return layout(
+    config,
+    'Calendar',
+    'calendar',
+    `<main><p class="lede">Every draft and approved post on this desk, by day. Postiz still holds the live calendar.</p>${body}</main>`,
+    look
+  );
+}
+
+export function channelsPage(
+  config: Config,
+  channels: { name: string; platform: string; route: string }[],
+  look: Look = DEFAULT_LOOK
+): string {
+  const rows = channels.length
+    ? channels
+        .map(
+          (channel) =>
+            `<article class="row"><header><h2>${esc(platformLabel(channel.platform))}</h2><span>${esc(channel.route === 'zernio' ? 'Bridge' : 'Postiz')}</span></header><p class="meta">${esc(channel.name)}</p></article>`
+        )
+        .join('')
+    : '<p class="empty">No channel is connected yet. Connect them in Postiz, then come back.</p>';
+  return layout(
+    config,
+    'Connected channels',
+    'channels',
+    `<main><p class="lede">These are the channels Zar launch can reach. The plan caps how many go out in one click.</p><div class="list">${rows}</div></main>`,
+    look
+  );
+}
+
+export function logsPage(config: Config, events: DeskEvent[], look: Look = DEFAULT_LOOK): string {
+  const rows = events.length
+    ? events
+        .map(
+          (event) =>
+            `<li><span>${esc(eventLabel(event.action))}</span> ${esc(event.detail)} <time>${esc(formatWhen(event.createdAt, config.timeZone))}</time></li>`
+        )
+        .join('')
+    : '<li>No log yet.</li>';
+  return layout(
+    config,
+    'Logs',
+    'logs',
+    `<main><p class="lede">What this desk has queued, approved, skipped, or launched.</p><section class="log"><ul>${rows}</ul></section></main>`,
+    look
+  );
+}
+
+export function planPage(config: Config, look: Look = DEFAULT_LOOK): string {
+  const current = config.tier;
+  const card = (id: string, label: string, limit: number, note: string) =>
+    `<article class="stat${current === id ? ' on' : ''}"><span>${current === id ? 'Your plan' : 'Plan'}</span><strong>${label}</strong><p>${limit} channels in one Zar launch. ${note}</p></article>`;
+  const body = `<main>
+    <p class="lede">The plan only limits how many channels one click can reach. Approval still comes first. Results vary.</p>
+    <div class="stats">
+      ${card('basic', 'Basic', 3, 'One brand, a short list.')}
+      ${card('pro', 'Pro', 15, 'The everyday desk.')}
+      ${card('pro+', 'Pro+', 40, 'Many channels, one approval.')}
+    </div>
+    <section class="panel">
+      <h2>On every plan</h2>
+      <ul class="prompts">
+        <li>Drafts wait until you approve them.</li>
+        <li>Zar launch previews each channel and checks the format.</li>
+        <li>The board shows queued, sent, or failed, with a retry.</li>
+        <li>Tagged links stay on your own sites. Results vary.</li>
+      </ul>
+    </section>
+  </main>`;
+  return layout(config, 'Plan and tier', 'plan', body, look);
+}
+
+export function settingsPage(config: Config, look: Look = DEFAULT_LOOK): string {
+  const body = `<main>
+    <p class="lede">Colour lives here, not in the top bar. The edge button still switches day and night from any page.</p>
+    <section class="panel">
+      <h2>Colour theme</h2>
+      ${themeBar(config, look)}
+    </section>
+    <section class="panel">
+      <h2>This desk</h2>
+      <p class="meta">${esc(modeLine(config))}</p>
+    </section>
+  </main>`;
+  return layout(config, 'Settings', 'settings', body, look);
+}
+
+export function howPage(config: Config, look: Look = DEFAULT_LOOK): string {
+  const steps = [
+    ['1', 'Connect channels', 'Connect the channels in Postiz. This desk reads them. It does not replace that connection.'],
+    ['2', 'Write once', 'Compose a caption, or import a pack. One video can carry a caption for each platform.'],
+    ['3', 'Preview per channel', 'Zar launch shows the caption the way each channel will get it, including the tagged link.'],
+    ['4', 'Approve', 'Nothing is scheduled until you approve. Skip leaves it off the calendar.'],
+    ['5', 'Zar launch', 'One click sends the approved post to every connected channel inside your plan.'],
+    ['6', 'Watch the board', 'Each channel comes back queued, sent, or failed, with the reason and a retry.'],
+  ]
+    .map(
+      ([n, title, text]) =>
+        `<li class="step"><span>${n}</span><div><h2>${title}</h2><p>${text}</p></div></li>`
+    )
+    .join('');
+  const body = `<main>
+    <p class="lede">Six steps. The same order every time. Results vary.</p>
+    <ol class="steps">${steps}</ol>
+  </main>`;
+  return layout(config, 'How it works', 'how', body, look);
+}
+
+export function forMePage(config: Config, look: Look = DEFAULT_LOOK): string {
+  const body = `<main>
+    <p class="lede">For a View Buy It member who already makes the content. PostiZar Pro is the desk that holds it until you say yes. Results vary.</p>
+    <div class="stats">
+      <article class="stat"><span>Time</span><strong>One sitting</strong><p>Write it once. You are not opening a fresh box for every channel.</p></article>
+      <article class="stat"><span>Control</span><strong>One approval</strong><p>That approval is what lets Zar launch fire. A draft never launches.</p></article>
+      <article class="stat"><span>Brand</span><strong>Same voice</strong><p>Each channel gets its own caption and its own tagged link, from one pack.</p></article>
+      <article class="stat"><span>Proof</span><strong>A board</strong><p>You can see what queued, what was sent, and what failed. Results vary.</p></article>
+    </div>
+    <section class="panel">
+      <h2>What each plan covers</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Plan</th><th>Channels in one launch</th><th>What you use it for</th></tr></thead>
+          <tbody>
+            <tr><td>Basic</td><td>3</td><td>One brand, a short list of channels.</td></tr>
+            <tr><td>Pro</td><td>15</td><td>A member posting most days, with tagged links and a weekly look at results.</td></tr>
+            <tr><td>Pro+</td><td>40</td><td>Several brands, or a small agency, still with one approval.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="meta">Results vary. The plan does not promise views, sales, or followers.</p>
+    </section>
+    <section class="panel">
+      <h2>A member's path</h2>
+      <ol class="prompts">
+        <li>Make the piece with your own apps.</li>
+        <li>Drop it in here, with the caption and the link.</li>
+        <li>Approve it.</li>
+        <li>Zar launch sends it to the channels on your plan.</li>
+        <li>Read the board and this week's page. Results vary.</li>
+      </ol>
+    </section>
+  </main>`;
+  return layout(config, 'What it does for me', 'for-me', body, look);
+}
+
+export function useCasesPage(config: Config, look: Look = DEFAULT_LOOK): string {
+  const cases: { title: string; who: string; steps: { text: string; image: string; alt: string }[] }[] = [
+    {
+      title: 'A partner blogger launches a new post',
+      who: 'One article, then the same story on every channel they have connected.',
+      steps: [
+        { text: 'Write the post once in Compose.', image: '/assets/use-cases/compose.png', alt: 'Compose page in PostiZar Pro' },
+        { text: 'Check the tagged link on the link sheet.', image: '/assets/use-cases/links.png', alt: 'Link sheet in PostiZar Pro' },
+        { text: 'Approve it on the queue.', image: '/assets/use-cases/queue.png', alt: 'Approval queue in PostiZar Pro' },
+        { text: 'Zar launch sends it. The board shows each channel. Results vary.', image: '/assets/use-cases/board.png', alt: 'Zar launch board in PostiZar Pro' },
+      ],
+    },
+    {
+      title: 'A local business posts a weekly offer',
+      who: 'The same offer, on a set morning, without retyping it.',
+      steps: [
+        { text: 'Put the offer and the time in Compose.', image: '/assets/use-cases/compose.png', alt: 'Compose page with a caption and a time' },
+        { text: 'See the day on the calendar.', image: '/assets/use-cases/calendar.png', alt: 'Calendar in PostiZar Pro' },
+        { text: 'Approve it when the wording is right.', image: '/assets/use-cases/queue.png', alt: 'Queue waiting for approval' },
+      ],
+    },
+    {
+      title: 'A member promotes a VBI app',
+      who: 'The caption carries the affiliate line, and the link carries their code.',
+      steps: [
+        { text: 'Write the caption with the line “Affiliate link: we may earn a commission.”', image: '/assets/use-cases/compose.png', alt: 'Compose page for a member caption' },
+        { text: 'Keep the member code on the link sheet.', image: '/assets/use-cases/links.png', alt: 'Link sheet with a code column' },
+        { text: 'Approve, then launch. Results vary.', image: '/assets/use-cases/board.png', alt: 'Launch board after a member post' },
+      ],
+    },
+    {
+      title: 'A creator reuses one video',
+      who: 'One file, a caption per platform, then one launch.',
+      steps: [
+        { text: 'Import the pack. The video is attached once.', image: '/assets/use-cases/import.png', alt: 'Import a pack page' },
+        { text: 'Approve the drafts that look right.', image: '/assets/use-cases/queue.png', alt: 'Drafts from a pack on the queue' },
+        { text: 'Preview each channel, then Zar launch the pack.', image: '/assets/use-cases/preview.png', alt: 'Per-channel preview before launch' },
+        { text: 'Read the board. Results vary.', image: '/assets/use-cases/board.png', alt: 'Board after a pack launch' },
+      ],
+    },
+    {
+      title: 'An agency on Pro+ handles many channels',
+      who: 'Up to 40 channels in one launch, still behind one approval.',
+      steps: [
+        { text: 'The plan page shows Pro+ and the 40-channel cap.', image: '/assets/use-cases/plan.png', alt: 'Plan and tier page' },
+        { text: 'Connected channels lists what Zar launch can reach.', image: '/assets/use-cases/channels.png', alt: 'Connected channels page' },
+        { text: 'One approval, then the board names every channel. Results vary.', image: '/assets/use-cases/board.png', alt: 'Launch board for many channels' },
+      ],
+    },
+  ];
+  const blocks = cases
+    .map(
+      (item) => `<section class="panel case">
+        <h2>${esc(item.title)}</h2>
+        <p class="lede">${esc(item.who)}</p>
+        <ol class="case-steps">
+          ${item.steps
+            .map(
+              (step, index) => `<li>
+                <span>${index + 1}</span>
+                <div>
+                  <p>${esc(step.text)}</p>
+                  <img src="${href(config, step.image)}" alt="${esc(step.alt)}">
+                </div>
+              </li>`
+            )
+            .join('')}
+        </ol>
+      </section>`
+    )
+    .join('');
+  return layout(
+    config,
+    'Use cases',
+    'use-cases',
+    `<main><p class="lede">Five ways people use the desk. The pictures are the real screens, from mock mode. Results vary.</p>${blocks}</main>`,
+    look
+  );
 }
 
 const css = `
@@ -680,45 +1051,88 @@ html[data-mode="dark"][data-accent="yellow"] { --accent-strong: #e0c15a; --accen
 html[data-mode="dark"][data-accent="orange"] { --accent-strong: #c4622d; --accent-ink: #fff8f3; --accent-text: #f3c2a4; }
 html[data-mode="dark"][data-accent="pink"] { --accent-strong: #c48b9a; --accent-ink: #2a1218; --accent-text: #f3d5dc; }
 * { box-sizing: border-box; }
-:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+:focus-visible { outline: 2px solid #e4c56a; outline-offset: 3px; }
 body {
   margin: 0;
   color: var(--ink);
   background:
-    radial-gradient(900px 380px at 0% -10%, color-mix(in srgb, var(--accent-strong) 22%, transparent), transparent 60%),
+    radial-gradient(1200px 480px at 100% -10%, color-mix(in srgb, var(--accent-strong) 16%, transparent), transparent 55%),
     var(--well);
   font-family: "Source Sans 3", "Segoe UI", sans-serif;
   font-size: 18px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
-.page {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 32px 28px 72px;
+.shell { display: flex; min-height: 100vh; align-items: stretch; }
+.side {
+  width: 280px; flex: none; position: sticky; top: 0; height: 100vh; overflow: auto;
+  padding: 28px 18px 32px;
+  color: #f7f1e8;
+  background:
+    radial-gradient(420px 220px at 0% 0%, rgba(228, 197, 106, 0.16), transparent 60%),
+    linear-gradient(180deg, #3b2268 0%, #241438 46%, #160e14 100%);
+  border-right: 1px solid rgba(228, 197, 106, 0.45);
+  box-shadow: 12px 0 40px rgba(12, 6, 16, 0.28);
 }
-.mast { display: flex; justify-content: space-between; gap: 24px; align-items: end; }
-.wordmark { display: flex; gap: 14px; align-items: center; color: inherit; text-decoration: none; }
+.brand { display: flex; gap: 12px; align-items: center; color: inherit; text-decoration: none; padding: 0 8px 22px; }
+.brand-kicker { display: block; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #e4c56a; }
+.brand-name { display: block; font-family: Fraunces, Georgia, serif; font-size: 26px; line-height: 1; letter-spacing: -0.03em; }
 .mark {
-  width: 22px; height: 22px; border-radius: 50%;
-  border: 2px solid var(--accent-strong);
-  box-shadow: 0 0 0 4px var(--paper), 0 0 0 6px var(--accent-strong);
-  flex: none;
+  width: 22px; height: 22px; border-radius: 50%; flex: none;
+  border: 2px solid #e4c56a;
+  box-shadow: 0 0 0 4px rgba(228, 197, 106, 0.15);
 }
-.kicker {
-  display: block; font-size: 12px; letter-spacing: 0.16em;
-  text-transform: uppercase; color: var(--accent-text); font-weight: 600;
+.nav { display: flex; flex-direction: column; gap: 18px; }
+.group h2 {
+  margin: 0 0 6px; padding: 0 10px;
+  font-family: "Source Sans 3", "Segoe UI", sans-serif;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #e4c56a;
 }
-.name {
-  display: block; font-family: Fraunces, Georgia, serif;
-  font-size: 36px; font-weight: 650; letter-spacing: -0.03em; line-height: 1;
+.group ul { list-style: none; margin: 0; padding: 0; }
+.group a {
+  display: block; color: #f7f1e8; text-decoration: none;
+  padding: 8px 12px; border-radius: 8px;
 }
-.promise { margin: 0; color: var(--muted); font-style: italic; max-width: 16em; text-align: right; }
+.group a:hover { background: rgba(255, 255, 255, 0.06); }
+.group a[aria-current="page"] {
+  background: rgba(228, 197, 106, 0.16);
+  box-shadow: inset 3px 0 0 #e4c56a;
+  font-weight: 600;
+}
+.workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.top {
+  display: flex; align-items: center; gap: 16px;
+  padding: 16px 28px;
+  position: sticky; top: 0; z-index: 5;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid color-mix(in srgb, #e4c56a 35%, var(--line));
+}
+.top-title { flex: 1; min-width: 0; }
+.top h1 { margin: 0; font-size: 28px; line-height: 1.1; }
+.promise { margin: 2px 0 0; color: var(--muted); font-size: 14px; font-style: italic; }
+.badge {
+  flex: none; padding: 6px 12px; border-radius: 999px;
+  background: linear-gradient(180deg, #f3e0a8, #c6a15a);
+  color: #24180c; font-size: 13px; font-weight: 600; letter-spacing: 0.04em;
+}
+.quick { display: flex; gap: 8px; flex: none; }
+.menu-btn {
+  display: none; font: inherit; cursor: pointer;
+  background: transparent; color: var(--ink); border: 1px solid var(--line); padding: 6px 10px;
+}
+.content { padding: 28px 36px 12px; max-width: 1180px; }
+.edge-toggle { position: fixed; left: 262px; top: 46%; z-index: 30; }
+.edge-toggle button {
+  font: inherit; cursor: pointer; writing-mode: vertical-rl;
+  padding: 14px 8px; border-radius: 0 10px 10px 0;
+  background: linear-gradient(180deg, #f3e0a8, #c6a15a);
+  color: #24180c; border: 1px solid #8a6420; font-weight: 600;
+  box-shadow: 4px 8px 18px rgba(20, 10, 8, 0.28);
+}
+.backdrop { position: fixed; inset: 0; background: rgba(12, 8, 10, 0.45); z-index: 20; }
 .themes {
-  display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center;
-  margin-top: 22px; padding: 16px 18px;
-  background: var(--well);
-  border: 3px solid var(--band);
-  box-shadow: inset 0 8px 16px var(--inset), 0 1px 0 var(--brown);
+  display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center;
+  margin-top: 8px;
 }
 .theme-set { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .theme-label {
@@ -741,21 +1155,21 @@ body {
   background: var(--accent-strong); color: var(--accent-ink); border-color: var(--accent-strong);
   box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-strong);
 }
-.nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 18px 0 8px; }
-.nav a { color: var(--ink); text-decoration: none; padding: 8px 0 10px; }
-.nav a[aria-current="page"] { color: var(--accent-text); box-shadow: inset 0 -3px 0 var(--accent-strong); font-weight: 600; }
-h1 { font-family: Fraunces, Georgia, serif; font-weight: 560; font-size: 40px; letter-spacing: -0.03em; margin: 22px 0 0; }
-h2 { font-family: Fraunces, Georgia, serif; font-weight: 560; font-size: 28px; margin: 0; }
+h1, .content h2, .step h2 { font-family: Fraunces, Georgia, serif; font-weight: 560; letter-spacing: -0.03em; }
+.content h2 { font-size: 26px; margin: 0 0 8px; }
 h3 { font-family: Fraunces, Georgia, serif; font-size: 18px; font-weight: 560; margin: 0 0 8px; }
-.lede { color: var(--muted); max-width: 42em; margin-top: 8px; }
+.lede { color: var(--muted); max-width: 44em; margin-top: 0; }
+.kicker { display: block; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-text); font-weight: 600; margin-bottom: 8px; }
 .panel, .banner, .sheet, .stat, .log, .aside, pre, .table-wrap {
-  background: var(--card);
-  border: 3px solid var(--band);
-  padding: 22px 26px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 86%, var(--accent-strong)) 0%, var(--card) 38%);
+  border: 1px solid color-mix(in srgb, #e4c56a 42%, var(--line));
+  border-radius: 16px;
+  padding: 26px 28px;
   box-shadow:
     inset 0 1px 0 var(--raise),
-    0 2px 0 var(--brown),
-    0 14px 28px var(--shade);
+    0 1px 0 rgba(90, 50, 20, 0.25),
+    0 18px 40px var(--shade);
 }
 .banner { margin-top: 16px; }
 .banner.bad { color: var(--clay); }
@@ -774,20 +1188,22 @@ h3 { font-family: Fraunces, Georgia, serif; font-size: 18px; font-weight: 560; m
 .tabs a.on { color: var(--ink); font-weight: 600; }
 .tabs span { color: var(--accent-text); }
 .list {
-  background: var(--well);
-  border: 3px solid var(--band);
-  padding: 16px;
-  box-shadow: inset 0 10px 22px var(--inset);
+  background: color-mix(in srgb, var(--well) 80%, #000);
+  border: 1px solid color-mix(in srgb, #e4c56a 28%, var(--line));
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: inset 0 10px 24px var(--inset);
 }
 .row {
-  background: var(--card);
-  border: 3px solid var(--band);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 90%, #fff) 0%, var(--card) 40%);
+  border: 1px solid color-mix(in srgb, #e4c56a 40%, var(--line));
+  border-radius: 14px;
   padding: 22px 26px;
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   box-shadow:
     inset 0 1px 0 var(--raise),
-    0 8px 0 var(--brown),
-    0 16px 24px var(--shade);
+    0 10px 24px var(--shade);
 }
 .row:last-child { margin-bottom: 0; }
 .row header { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
@@ -843,16 +1259,32 @@ th { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: 
 .log ul { list-style: none; padding: 0; margin: 10px 0 0; }
 .log li { padding: 4px 0; color: var(--muted); }
 .log span { color: var(--ink); font-weight: 600; margin-right: 8px; }
-.colophon { margin-top: 48px; padding-top: 16px; color: var(--muted); font-size: 14px; border-top: 3px solid var(--band); }
+.steps, .case-steps { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 16px; }
+.step, .case-steps li { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+.step > span, .case-steps li > span {
+  width: 36px; height: 36px; display: grid; place-items: center;
+  border-radius: 50%; background: linear-gradient(180deg, #f3e0a8, #c6a15a); color: #24180c; font-weight: 700;
+}
+.case-steps img { width: 100%; max-width: 640px; margin-top: 10px; border-radius: 12px; border: 1px solid var(--line); }
+.stat.on { box-shadow: inset 0 0 0 2px #e4c56a, 0 18px 40px var(--shade); }
+.stat p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+.welcome { margin-bottom: 18px; }
+select { font: inherit; color: var(--ink); background: var(--input); border: 2px solid var(--brown); padding: 10px 12px; width: 100%; }
+.colophon { margin-top: auto; padding: 18px 36px 28px; color: var(--muted); font-size: 14px; }
 .colophon p { margin: 4px 0; }
-.fine { max-width: 48em; }
-@media (max-width: 800px) {
-  .page { padding: 20px 16px 48px; }
-  .mast, .row header, .insight header { display: block; }
-  .promise { text-align: left; margin-top: 8px; }
-  .name { font-size: 30px; }
-  h1 { font-size: 32px; }
+.fine { max-width: 52em; }
+@media (max-width: 860px) {
+  .menu-btn { display: inline-block; }
+  .side { position: fixed; z-index: 40; transform: translateX(-105%); transition: transform 0.18s ease; }
+  .side.open { transform: none; }
+  .edge-toggle { left: 0; }
+  .menu-open .edge-toggle { left: 262px; }
+  .content { padding: 20px 16px 8px; }
+  .top { padding: 14px 16px; flex-wrap: wrap; }
+  .quick { width: 100%; }
   .stats, .insight-grid { grid-template-columns: 1fr; }
+  .row header, .insight header { display: block; }
   .row time { display: block; margin-top: 4px; }
+  .colophon { padding: 16px; }
 }
 `;

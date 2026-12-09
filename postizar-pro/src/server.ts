@@ -1,14 +1,22 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import nodePath from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { App } from './approval.ts';
 import { approveItem, changeItem, enqueue, restoreItem, skipItem } from './approval.ts';
 import type { LinkCode, QueueStatus } from './db.ts';
 import { buildDigest } from './digest.ts';
 import { DeskError } from './errors.ts';
 import {
+  calendarPage,
   changePage,
+  channelsPage,
+  composePage,
   digestPage,
   errorPage,
+  forMePage,
+  howPage,
   href,
   importPage,
   launchBoard,
@@ -16,9 +24,14 @@ import {
   launchPreview,
   linksPage,
   loginPage,
+  logsPage,
+  planPage,
   queuePage,
+  settingsPage,
+  useCasesPage,
 } from './html.ts';
-import { approvedPacks, previewLaunch, retryLeg, runLaunch, tierOf } from './launch.ts';
+import { approvedPacks, connectedChannels, previewLaunch, retryLeg, runLaunch, tierOf } from './launch.ts';
+import { formatDay } from './time.ts';
 import { contentInsight, loadLibrary } from './insight.ts';
 import { importPack } from './importer.ts';
 import { deliverDigest, transportFrom } from './notify.ts';
@@ -27,6 +40,19 @@ import { DEFAULT_LOOK, lookFromKey, lookKey, parseAccent, parseMode, type Look }
 import { parseWhen } from './time.ts';
 
 const STATUSES = new Set(['awaiting', 'approved', 'skipped']);
+const ASSETS = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '../assets');
+
+function sendAsset(res: ServerResponse, urlPath: string): void {
+  const relative = decodeURIComponent(urlPath.slice('/assets/'.length));
+  const file = nodePath.resolve(ASSETS, relative);
+  if (!file.startsWith(ASSETS + nodePath.sep) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404).end('Not found');
+    return;
+  }
+  const type = file.endsWith('.png') ? 'image/png' : file.endsWith('.jpg') ? 'image/jpeg' : 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600' });
+  createReadStream(file).pipe(res);
+}
 
 function safeEqual(a: string, b: string): boolean {
   const left = Buffer.from(a);
@@ -321,6 +347,10 @@ async function route(app: App, req: IncomingMessage, res: ServerResponse): Promi
   try {
     const method = req.method || 'GET';
     const { path, url } = pathOf(app, req);
+    if (method === 'GET' && path.startsWith('/assets/')) {
+      sendAsset(res, path);
+      return;
+    }
     const theme =
       path.startsWith('/api/') || path === '/health'
         ? { look: DEFAULT_LOOK, user: '', cookies: [] as string[] }
@@ -378,6 +408,7 @@ async function route(app: App, req: IncomingMessage, res: ServerResponse): Promi
           error: url.searchParams.get('error') || '',
           look: theme.look,
           insight: deskInsight(app),
+          showWelcome: app.db.setting(`welcome:${theme.user}`) !== '1',
         }),
         theme.cookies
       );
@@ -411,6 +442,68 @@ async function route(app: App, req: IncomingMessage, res: ServerResponse): Promi
         ),
         theme.cookies
       );
+      return;
+    }
+    if (method === 'GET' && path === '/compose') {
+      html(res, 200, composePage(app.config, url.searchParams.get('error') || '', theme.look), theme.cookies);
+      return;
+    }
+    if (method === 'GET' && path === '/calendar') {
+      const groups = new Map<string, ReturnType<typeof app.db.items>>();
+      for (const item of app.db.items()) {
+        const label = formatDay(item.scheduledAt, app.config.timeZone);
+        const list = groups.get(label) || [];
+        list.push(item);
+        groups.set(label, list);
+      }
+      html(
+        res,
+        200,
+        calendarPage(
+          app.config,
+          [...groups.entries()].map(([label, items]) => ({ label, items })),
+          theme.look
+        ),
+        theme.cookies
+      );
+      return;
+    }
+    if (method === 'GET' && path === '/channels') {
+      const channels = await connectedChannels(app);
+      html(
+        res,
+        200,
+        channelsPage(
+          app.config,
+          channels.map((channel) => ({ name: channel.name, platform: channel.platform, route: channel.route })),
+          theme.look
+        ),
+        theme.cookies
+      );
+      return;
+    }
+    if (method === 'GET' && path === '/logs') {
+      html(res, 200, logsPage(app.config, app.db.recentEvents(40), theme.look), theme.cookies);
+      return;
+    }
+    if (method === 'GET' && path === '/plan') {
+      html(res, 200, planPage(app.config, theme.look), theme.cookies);
+      return;
+    }
+    if (method === 'GET' && path === '/settings') {
+      html(res, 200, settingsPage(app.config, theme.look), theme.cookies);
+      return;
+    }
+    if (method === 'GET' && path === '/how') {
+      html(res, 200, howPage(app.config, theme.look), theme.cookies);
+      return;
+    }
+    if (method === 'GET' && path === '/for-me') {
+      html(res, 200, forMePage(app.config, theme.look), theme.cookies);
+      return;
+    }
+    if (method === 'GET' && path === '/use-cases') {
+      html(res, 200, useCasesPage(app.config, theme.look), theme.cookies);
       return;
     }
     if (method === 'GET' && path === '/launch') {
@@ -573,6 +666,24 @@ async function route(app: App, req: IncomingMessage, res: ServerResponse): Promi
         'Set-Cookie': cookies,
       });
       res.end();
+      return;
+    }
+    if (path === '/welcome') {
+      if (theme.user) app.db.setSetting(`welcome:${theme.user}`, '1');
+      redirect(res, app, '/');
+      return;
+    }
+    if (path === '/compose') {
+      try {
+        await enqueue(app, {
+          platform: form.fields.get('platform') || '',
+          caption: form.fields.get('caption') || '',
+          scheduledAt: parseWhen(form.fields.get('when') || '', app.config.timeZone),
+        });
+        redirect(res, app, '/?notice=' + encodeURIComponent('Draft saved. It is waiting for your approval.'));
+      } catch (error) {
+        redirect(res, app, '/compose?error=' + encodeURIComponent(deskMessage(error, 'Could not save that draft.')));
+      }
       return;
     }
     if (path === '/launch') {
