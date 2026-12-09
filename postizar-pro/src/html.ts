@@ -1252,6 +1252,30 @@ th { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: 
 .stat strong { font-family: Fraunces, Georgia, serif; font-size: 40px; font-weight: 560; }
 .failures { list-style: none; padding: 0; margin: 8px 0 0; }
 .failures li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.failures a, .content a:not(.change) {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent-text) 50%, transparent);
+  text-underline-offset: 3px;
+}
+.failures a:hover, .content a:not(.change):hover {
+  color: #e4c56a;
+  text-decoration-color: #e4c56a;
+}
+html[data-mode="light"] .failures a:hover,
+html[data-mode="light"] .content a:not(.change):hover {
+  color: #6d4e12;
+  text-decoration-color: #6d4e12;
+}
+.failures a:focus-visible, .content a:not(.change):focus-visible {
+  outline: 2px solid #e4c56a;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.tabs a { color: var(--muted); text-decoration: none; }
+.tabs a.on { color: var(--ink); font-weight: 600; }
+.tabs a:hover { color: var(--ink); text-decoration: none; }
 .failures span { display: block; color: var(--muted); }
 .channel { padding: 8px 0; }
 .channel ul { list-style: none; padding: 0; margin: 0; display: flex; gap: 18px; flex-wrap: wrap; }
@@ -1277,14 +1301,20 @@ select { font: inherit; color: var(--ink); background: var(--input); border: 2px
   .menu-btn { display: inline-block; }
   .side { position: fixed; z-index: 40; transform: translateX(-105%); transition: transform 0.18s ease; }
   .side.open { transform: none; }
-  .edge-toggle { left: 0; }
-  .menu-open .edge-toggle { left: 262px; }
-  .content { padding: 20px 16px 8px; }
+  .edge-toggle { left: auto; right: 12px; top: auto; bottom: 12px; z-index: 15; }
+  .menu-open .edge-toggle { left: auto; right: 12px; }
+  .edge-toggle button {
+    writing-mode: horizontal-tb;
+    padding: 7px 12px;
+    font-size: 13px;
+    border-radius: 999px;
+  }
+  .content { padding: 20px 16px 76px; }
   .top { padding: 14px 16px; flex-wrap: wrap; }
   .quick { width: 100%; }
   .stats, .insight-grid { grid-template-columns: 1fr; }
   .row header, .insight header { display: block; }
   .row time { display: block; margin-top: 4px; }
-  .colophon { padding: 16px; }
+  .colophon { padding: 16px 16px 76px; }
 }
 `;
