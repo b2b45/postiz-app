@@ -97,7 +97,7 @@ function send(res: ServerResponse, status: number, body: string, type: string): 
     'Content-Type': type,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
+    'Referrer-Policy': 'same-origin',
   });
   res.end(body);
 }
@@ -112,7 +112,7 @@ function html(res: ServerResponse, status: number, body: string, cookies: string
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
+    'Referrer-Policy': 'same-origin',
   };
   if (cookies.length) headers['Set-Cookie'] = cookies;
   res.writeHead(status, headers);
