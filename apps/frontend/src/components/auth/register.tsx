@@ -25,6 +25,7 @@ import { WalletUiProvider } from '@gitroom/frontend/components/auth/providers/pl
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
 import { useAttribution } from '@gitroom/frontend/components/auth/attribution.component';
+import { PostizarLegalLink } from '@gitroom/frontend/components/auth/postizar.info';
 const WalletProvider = dynamic(
   () => import('@gitroom/frontend/components/auth/providers/wallet.provider'),
   {
@@ -230,22 +231,14 @@ export function RegisterAfter({
                   'By registering you agree to our'
                 )}
                 &nbsp;
-                <a
-                  href={`https://viewbuyit.com/terms/`}
-                  className="underline hover:font-bold"
-                  rel="nofollow"
-                >
+                <PostizarLegalLink id="terms">
                   {t('terms_of_service', 'Terms of Service')}
-                </a>
+                </PostizarLegalLink>
                 &nbsp;
                 {t('and', 'and')}&nbsp;
-                <a
-                  href={`https://viewbuyit.com/privacy/`}
-                  rel="nofollow"
-                  className="underline hover:font-bold"
-                >
+                <PostizarLegalLink id="privacy">
                   {t('privacy_policy', 'Privacy Policy')}
-                </a>
+                </PostizarLegalLink>
                 &nbsp;
               </div>
               <div className="text-center mt-6">

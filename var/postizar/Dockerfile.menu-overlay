@@ -1,0 +1,5 @@
+# PostiZar engine: branded image plus the pre-login menu, info panels and terms pop-up (10 Dec 2026).
+FROM postizar-engine:2.26.1-brand-premenu
+RUN rm -rf /app/apps/frontend/.next /app/apps/frontend/public
+COPY frontend-next /app/apps/frontend/.next
+COPY frontend-public /app/apps/frontend/public
