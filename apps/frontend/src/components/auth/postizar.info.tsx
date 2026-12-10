@@ -46,6 +46,9 @@ const Img: FC<{ src: string; alt: string; wide?: boolean }> = ({ src, alt, wide 
     className="w-full h-auto rounded-[14px] border border-[#E2B84A]/30 bg-[#18214A]"
   />
 );
+const AiNote: FC = () => (
+  <p className="text-[11px] text-[#A9A4C9] mt-[4px] mb-[6px]">Illustrations are AI-generated.</p>
+);
 
 const H: FC<{ children: ReactNode }> = ({ children }) => (
   <h3 className="text-[17px] font-[700] text-[#F3D27A] mt-[18px] mb-[6px]">{children}</h3>
@@ -84,6 +87,7 @@ const Flow: FC = () => (
 const What: FC = () => (
   <>
     <Img src="/postizar-hero.webp" alt="PostiZar as a postmaster hub sending posts out to many social channels" wide />
+    <AiNote />
     <P>
       <span className="block mt-[14px] text-[20px] font-[700] text-white">Your posting desk. You make the content, PostiZar delivers it.</span>
     </P>
@@ -103,6 +107,7 @@ const What: FC = () => (
 const How: FC = () => (
   <>
     <Flow />
+    <AiNote />
     <Step n={1} title="Connect your platforms once" img="/postizar-connect.webp" alt="Keys plugging into channel sockets with green ticks">
       Click Add channel, pick a platform and log in on that platform's own page. It gives PostiZar a key with the
       permissions you approve. Your platform passwords never pass through PostiZar. Remove a channel any time.
@@ -121,12 +126,13 @@ const How: FC = () => (
 const Benefits: FC = () => (
   <>
     <Img src="/postizar-celebrate.webp" alt="Three adult creators celebrating next to a full content calendar" wide />
+    <AiNote />
     <div className="grid gap-[10px] sm:grid-cols-2 mt-[14px]">
       {[
         ['One calendar', 'Every channel and every post in one view, so nothing is forgotten.'],
         ['Fewer log-ins', 'Post to many platforms from one place instead of opening each app.'],
         ['Batch your week', 'Make a week of posts in one sitting, then let the schedule run.'],
-        ['Steady presence', 'Posts keep going out on time, even when you are busy.'],
+        ['Steady presence', 'PostiZar works to publish your posts on schedule, even when you are busy.'],
         ['Tuned per platform', 'Adjust text and media for each channel before it posts.'],
         ['Room to grow', 'The Pro desk adds extra tools when you need them.'],
       ].map(([t, d]) => (
@@ -172,11 +178,12 @@ const Resources: FC = () => (
   </>
 );
 
-const FullLinks: FC = () => (
+const FullLinks: FC<{ terms?: boolean }> = ({ terms }) => (
   <p className="text-[13px] text-[#A9A4C9] mt-[16px] border-t border-[#2E3A7A] pt-[12px]">
     These PostiZar terms sit alongside the full View Buy It{' '}
     <a href="https://viewbuyit.com/terms/" target="_blank" rel="noopener noreferrer" className="underline text-[#F3D27A]">Terms</a>{' '}and{' '}
     <a href="https://viewbuyit.com/privacy/" target="_blank" rel="noopener noreferrer" className="underline text-[#F3D27A]">Privacy Policy</a>.
+    {terms && ' If they differ from the View Buy It Terms, these terms apply to PostiZar.'}{' '}
     Last updated 10 December 2026.
   </p>
 );
@@ -198,18 +205,18 @@ const Terms: FC = () => (
     <H>5. Platform rules and limits</H>
     <P>Each platform (for example X, YouTube or LinkedIn) has its own terms, content rules and API limits. You must follow them. Platforms can change or limit their connections at any time, which may affect what PostiZar can do.</P>
     <H>6. Fair use and no spam</H>
-    <P>Do not use PostiZar for spam, repeated duplicate posting, fake engagement, harassment, illegal content or anything that breaks a platform's rules. We may pause or close accounts that do.</P>
+    <P>Do not use PostiZar for spam, repeated duplicate posting, fake engagement, harassment, illegal content or anything that breaks a platform's rules. We may pause or close accounts that do. Except for serious misuse, we give notice and a chance to fix the problem first, and refund any unused prepaid time if we close your account.</P>
     <H>7. Prices and payment</H>
     <P>Paid plans are priced in Australian dollars (AUD) and sold through viewbuyit.com. Plan details are shown before you pay.</P>
     <H>8. Cancelling</H>
     <P>You can stop using PostiZar and cancel a paid plan at any time. Access continues to the end of the period you paid for. You can disconnect channels and ask us to delete your account data.</P>
     <H>9. The service</H>
-    <P>We work to keep PostiZar available and secure, but it is provided as is and may sometimes be down for maintenance or affected by the platforms it connects to. We do not promise any particular reach, followers or income. Results vary.</P>
+    <P>We work to keep PostiZar available and secure, but it is provided as is. Your rights under the Australian Consumer Law are not affected, including the guarantees that our services will be provided with due care and skill and be fit for purpose. It may sometimes be down for maintenance or affected by the platforms it connects to. We do not promise any particular reach, followers or income. Results vary.</P>
     <H>10. Australian Consumer Law</H>
     <P>Nothing in these terms excludes, restricts or changes any right or remedy you have under the Australian Consumer Law or other law that cannot be excluded.</P>
     <H>11. Changes and contact</H>
-    <P>We may update these terms and will show the new date here. For questions, use the contact page on viewbuyit.com.</P>
-    <FullLinks />
+    <P>We may update these terms and will show the new date here. If a change is material, we email you at least 30 days before it applies. If you do not agree, you can cancel before then and we refund the unused part of any prepaid period. For questions, use the contact page on viewbuyit.com.</P>
+    <FullLinks terms />
   </>
 );
 
