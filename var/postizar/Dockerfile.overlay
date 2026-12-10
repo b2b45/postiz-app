@@ -1,0 +1,12 @@
+# PostiZar engine image: the stock v2.26.1 image with the PostiZar-branded build output on top.
+# Build the apps from this branch first (pnpm install && pnpm run build), then run var/postizar/pack-overlay.sh
+# and "docker build -t postizar-engine:2.26.1-brand ." inside the packed folder.
+FROM ghcr.io/gitroomhq/postiz-app:v2.26.1
+RUN rm -rf /app/apps/frontend/.next /app/apps/backend/dist /app/apps/orchestrator/dist
+COPY frontend-next /app/apps/frontend/.next
+COPY frontend-public /app/apps/frontend/public
+COPY backend-dist /app/apps/backend/dist
+COPY orchestrator-dist /app/apps/orchestrator/dist
+LABEL org.opencontainers.image.title="PostiZar engine" \
+      org.opencontainers.image.source="https://github.com/b2b45/postiz-app/tree/postizar-engine-brand" \
+      org.opencontainers.image.licenses="AGPL-3.0"

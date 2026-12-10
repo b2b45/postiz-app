@@ -170,6 +170,21 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                           <StreakComponent />
                           <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
                           <OrganizationSelector />
+                          <a
+                            href="/pro/"
+                            className="text-[#E2B84A] font-[600] hover:text-newTextColor whitespace-nowrap"
+                          >
+                            Pro desk
+                          </a>
+                          <a
+                            href="https://github.com/b2b45/postiz-app"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[13px] hover:text-newTextColor whitespace-nowrap mobile:hidden"
+                          >
+                            Source code
+                          </a>
+                          <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
                           <div className="hover:text-newTextColor">
                             <ModeComponent />
                           </div>
