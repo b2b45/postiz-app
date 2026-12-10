@@ -1,0 +1,28 @@
+# Runs beside /opt/postiz. The published port is only on the machine itself.
+services:
+  postizar-pro:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4420:4420"
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "4420"
+      DATA_DIR: /data
+      PACKS_DIR: /app/examples
+    volumes:
+      - ./data:/data
+      - ./examples:/app/examples:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4420/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

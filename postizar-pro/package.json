@@ -1,0 +1,14 @@
+{
+  "name": "postizar-pro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PostiZar Pro: a separate approval desk that talks to a stock self-hosted Postiz over its public API.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --experimental-sqlite src/index.ts",
+    "test": "node --experimental-sqlite --test test/links.test.ts test/approval.test.ts test/importer.test.ts test/digest.test.ts test/postiz.test.ts test/zernio.test.ts test/insight.test.ts test/launch.test.ts test/nav.test.ts test/http.test.ts"
+  }
+}

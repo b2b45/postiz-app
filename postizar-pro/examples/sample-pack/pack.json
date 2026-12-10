@@ -1,0 +1,11 @@
+{
+  "id": "vbi-sample-reel",
+  "title": "Sample reel",
+  "campaign": "postizar-sample",
+  "format": "reel",
+  "scheduledAt": "2026-12-20T09:00:00+11:00",
+  "link": "https://viewbuyit.com/postizar/",
+  "video": "video.mp4",
+  "srt": "demo.srt",
+  "platforms": ["youtube", "telegram", "bluesky", "x"]
+}

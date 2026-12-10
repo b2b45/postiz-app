@@ -1,0 +1,8 @@
+{
+  "id": "vbi-sample-slides",
+  "title": "One useful step",
+  "campaign": "postizar-sample",
+  "format": "slides",
+  "scheduledAt": "2026-12-21T09:00:00+11:00",
+  "platforms": ["bluesky"]
+}
