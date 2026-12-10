@@ -43,7 +43,7 @@ test('the week counts published against failed and does not email unless asked',
     assert.match(page, /Failed/);
     assert.match(page, /Sample figures from mock mode/);
     assert.match(page, /not reachable/);
-    assert.match(page, /Powered by open-source Postiz \(AGPL-3.0\)/);
+    assert.match(page, /Runs on open-source software \(AGPL-3.0\)\. <a href=\"https:\/\/github.com\/b2b45\/postiz-app\"/);
     assert.match(page, /Results vary/);
   } finally {
     close();

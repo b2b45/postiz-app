@@ -54,8 +54,8 @@ export function richText(text: string): string {
 function modeLine(config: Config): string {
   const postiz =
     config.postizMode === 'mock'
-      ? 'Postiz is in mock mode, so you can look around without keys.'
-      : 'Postiz is live.';
+      ? 'The PostiZar engine is in mock mode, so you can look around without keys.'
+      : 'The PostiZar engine is live.';
   const zernio = config.zernio.enabled
     ? `Zernio bridge is on for ${config.zernio.platforms.join(', ') || 'the platforms you listed'}.`
     : 'Zernio bridge is off.';
@@ -204,7 +204,7 @@ function layout(config: Config, title: string, current: string, body: string, lo
 ${body}
 </div>
 <footer class="colophon">
-  <p>Powered by open-source Postiz (AGPL-3.0)</p>
+  <p>Runs on open-source software (AGPL-3.0). <a href="https://github.com/b2b45/postiz-app" target="_blank" rel="noopener">Source code</a></p>
   <p class="fine">${esc(modeLine(config))}</p>
 </footer>
 </div>
@@ -215,8 +215,11 @@ ${body}
   <button type="submit" name="mode" value="${nextMode}" aria-label="Switch to ${nextLabel}">${nextLabel}</button>
 </form>
 <script>
+var deskBase = ${JSON.stringify(config.basePath || '')};
 document.querySelectorAll('input[name="next"]').forEach(function (input) {
-  input.value = location.pathname + location.search;
+  var here = location.pathname;
+  if (deskBase && (here === deskBase || here.indexOf(deskBase + '/') === 0)) here = here.slice(deskBase.length) || '/';
+  input.value = here + location.search;
 });
 var menuBtn = document.querySelector('.menu-btn');
 var side = document.getElementById('side');
@@ -379,7 +382,7 @@ function itemRow(config: Config, item: QueueItem): string {
     item.packTitle ? esc(item.packTitle) : '',
     item.mediaName ? `Video ${esc(item.mediaName)}` : '',
     item.srtName ? `Subtitles ${esc(item.srtName)}` : '',
-    item.route === 'zernio' ? 'Zernio bridge' : 'Postiz draft',
+    item.route === 'zernio' ? 'Zernio bridge' : 'Engine draft',
   ].filter(Boolean);
   const actions =
     item.status === 'awaiting'
@@ -559,7 +562,7 @@ export function digestPage(
     : '';
   const analytics = report.analytics.length
     ? `<section><h2>What the channels reported</h2>
-        ${report.mock ? '<p class="note warn">Sample figures from mock mode. They are not live counts. Results vary.</p>' : '<p class="meta">Results vary. These are the figures Postiz returned.</p>'}
+        ${report.mock ? '<p class="note warn">Sample figures from mock mode. They are not live counts. Results vary.</p>' : '<p class="meta">Results vary. These are the figures the engine returned.</p>'}
         ${report.analytics
           .map((block) => {
             const figures = block.rows.length
@@ -798,7 +801,7 @@ export function calendarPage(
     config,
     'Calendar',
     'calendar',
-    `<main><p class="lede">Every draft and approved post on this desk, by day. Postiz still holds the live calendar.</p>${body}</main>`,
+    `<main><p class="lede">Every draft and approved post on this desk, by day. The PostiZar engine still holds the live calendar.</p>${body}</main>`,
     look
   );
 }
@@ -812,10 +815,10 @@ export function channelsPage(
     ? channels
         .map(
           (channel) =>
-            `<article class="row"><header><h2>${esc(platformLabel(channel.platform))}</h2><span>${esc(channel.route === 'zernio' ? 'Bridge' : 'Postiz')}</span></header><p class="meta">${esc(channel.name)}</p></article>`
+            `<article class="row"><header><h2>${esc(platformLabel(channel.platform))}</h2><span>${esc(channel.route === 'zernio' ? 'Bridge' : 'Engine')}</span></header><p class="meta">${esc(channel.name)}</p></article>`
         )
         .join('')
-    : '<p class="empty">No channel is connected yet. Connect them in Postiz, then come back.</p>';
+    : '<p class="empty">No channel is connected yet. Connect them on the PostiZar main page, then come back.</p>';
   return layout(
     config,
     'Connected channels',
@@ -884,7 +887,7 @@ export function settingsPage(config: Config, look: Look = DEFAULT_LOOK): string 
 
 export function howPage(config: Config, look: Look = DEFAULT_LOOK): string {
   const steps = [
-    ['1', 'Connect channels', 'Connect the channels in Postiz. This desk reads them. It does not replace that connection.'],
+    ['1', 'Connect channels', 'Connect the channels on the PostiZar main page. This desk reads them. It does not replace that connection.'],
     ['2', 'Write once', 'Compose a caption, or import a pack. One video can carry a caption for each platform.'],
     ['3', 'Preview per channel', 'Zar launch shows the caption the way each channel will get it, including the tagged link.'],
     ['4', 'Approve', 'Nothing is scheduled until you approve. Skip leaves it off the calendar.'],

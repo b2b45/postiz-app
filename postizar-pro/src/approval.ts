@@ -204,7 +204,7 @@ export async function approveItem(app: App, id: string): Promise<QueueItem> {
     if (result.state && result.state !== 'QUEUE') {
       throw new DeskError(`Postiz left this post as ${result.state}, not scheduled.`);
     }
-    item.note = 'Approved. It is scheduled in Postiz.';
+    item.note = 'Approved. It is scheduled in the PostiZar engine.';
   }
   item.status = 'approved';
   item.updatedAt = new Date().toISOString();
@@ -296,7 +296,7 @@ export async function changeItem(
     } catch (error) {
       item.remoteId = '';
       item.note =
-        'The previous Postiz draft was removed, and the new one was not saved. Save again.';
+        'The previous engine draft was removed, and the new one was not saved. Save again.';
       item.updatedAt = new Date().toISOString();
       app.db.updateItem(item);
       throw error;

@@ -18,7 +18,7 @@ test('the queue and the week page render, and approve schedules one draft', asyn
     assert.match(html, /YouTube/);
     assert.match(html, /Approve/);
     assert.match(html, /utm_source=youtube/);
-    assert.match(html, /Powered by open-source Postiz \(AGPL-3.0\)/);
+    assert.match(html, /Runs on open-source software \(AGPL-3.0\)\. <a href=\"https:\/\/github.com\/b2b45\/postiz-app\"/);
     assert.match(html, /Nothing posts until you approve it/);
     assert.match(html, /data-accent="royale"/);
     assert.match(html, /data-mode="dark"/);
@@ -47,7 +47,7 @@ test('the queue and the week page render, and approve schedules one draft', asyn
     assert.match(digest, /Sample figures from mock mode/);
     assert.match(digest, /not reachable/);
     assert.match(digest, /Results vary/);
-    assert.match(digest, /Powered by open-source Postiz \(AGPL-3.0\)/);
+    assert.match(digest, /Runs on open-source software \(AGPL-3.0\)\. <a href=\"https:\/\/github.com\/b2b45\/postiz-app\"/);
 
     const health = await fetch(base + '/health').then((res) => res.json());
     assert.equal(health.ok, true);
@@ -72,6 +72,34 @@ test('the queue and the week page render, and approve schedules one draft', asyn
     assert.match(again, /data-mode="light"/);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    close();
+  }
+});
+
+test('the desk runs behind a path prefix such as /pro', async () => {
+  const { app, close } = await desk({ BASE_PATH: '/pro' }, true);
+  const server = createHttpServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const port = (server.address() as AddressInfo).port;
+  const base = 'http://127.0.0.1:' + port;
+  try {
+    const home = await fetch(base + '/pro/');
+    const html = await home.text();
+    assert.equal(home.status, 200);
+    assert.match(html, /href="\/pro\/how"/);
+    assert.match(html, /action="\/pro\/theme"/);
+    assert.match(html, /var deskBase = "\/pro";/);
+    const toggled = await fetch(base + '/pro/theme', {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'next=%2Fhow&mode=light',
+    });
+    assert.equal(toggled.status, 303);
+    assert.equal(toggled.headers.get('location'), '/pro/how');
+    assert.match(String(toggled.headers.get('set-cookie')), /Path=\/pro/);
+  } finally {
+    server.close();
     close();
   }
 });

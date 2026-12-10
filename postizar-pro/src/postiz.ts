@@ -160,7 +160,7 @@ export function createLivePostiz(options: {
       res = await fetchImpl(apiUrl(options.baseUrl, path), { ...init, headers });
     } catch {
       throw new DeskError(
-        `Could not reach Postiz at ${options.baseUrl}. Check that it is running and POSTIZ_URL is right.`
+        `Could not reach the PostiZar engine at ${options.baseUrl}. Check that it is running and POSTIZ_URL is right.`
       );
     }
     const body = await readJson(res);
@@ -194,7 +194,7 @@ export function createLivePostiz(options: {
         unknown
       >;
       if (!body?.id || !body?.path) {
-        throw new DeskError('Postiz did not return a file id for that upload.');
+        throw new DeskError('The PostiZar engine did not return a file id for that upload.');
       }
       return { id: String(body.id), path: String(body.path), name: file.name };
     },
@@ -208,7 +208,7 @@ export function createLivePostiz(options: {
       const rows = Array.isArray(body) ? body : [];
       const first = rows[0] as Record<string, unknown> | undefined;
       const postId = first?.postId || first?.id;
-      if (!postId) throw new DeskError('Postiz did not return a draft id.');
+      if (!postId) throw new DeskError('The PostiZar engine did not return a draft id.');
       return { postId: String(postId) };
     },
     async deletePost(id) {
@@ -311,12 +311,12 @@ export function createMockPostiz(): PostizClient {
     },
     async deletePost(id) {
       calls.push({ op: 'deletePost', detail: id });
-      if (!posts.delete(id)) throw new DeskError('Post not found in the mock Postiz.');
+      if (!posts.delete(id)) throw new DeskError('Post not found in the mock engine.');
     },
     async schedule(id) {
       calls.push({ op: 'schedule', detail: id });
       const post = posts.get(id);
-      if (!post) throw new DeskError('Post not found in the mock Postiz.');
+      if (!post) throw new DeskError('Post not found in the mock engine.');
       if (post.state === 'PUBLISHED') {
         throw new DeskError('That post is already published.');
       }

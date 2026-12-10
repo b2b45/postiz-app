@@ -22,7 +22,7 @@ export function htmlEmail(report: DigestReport): string {
 <p>Published ${report.published} · Failed ${report.failed} · Still scheduled ${report.scheduled} · Waiting for approval ${report.awaiting}</p>
 <table>${rows}</table>
 <p>Results vary.</p>
-<p>Powered by open-source Postiz (AGPL-3.0)</p>
+<p>Runs on open-source software (AGPL-3.0). <a href="https://github.com/b2b45/postiz-app">Source code</a></p>
 </body></html>`;
 }
 
